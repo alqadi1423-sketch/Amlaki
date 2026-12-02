@@ -38,6 +38,22 @@ export type Expense = {
   category: "maintenance" | "utilities" | "management" | "other";
   description: string;
 };
+export type Supplier = { id: string; name: string; phone: string; email: string; category: string; notes: string };
+export type Maintenance = {
+  id: string; propertyId: string; unitId: string; supplierId: string; title: string;
+  description: string; date: string; amount: number;
+  priority: "low" | "medium" | "high";
+  status: "open" | "in_progress" | "done" | "cancelled";
+};
+export type Invoice = {
+  id: string; propertyId: string; supplierId: string; number: string;
+  issueDate: string; dueDate: string; amount: number; description: string;
+  status: "draft" | "unpaid" | "paid" | "overdue";
+};
+export type Deposit = {
+  id: string; contractId: string; amount: number; date: string;
+  kind: "security" | "advance"; status: "held" | "returned" | "applied"; note: string;
+};
 export type EstateState = {
   properties: Property[];
   units: Unit[];
@@ -45,6 +61,10 @@ export type EstateState = {
   contracts: Contract[];
   payments: Payment[];
   expenses: Expense[];
+  suppliers: Supplier[];
+  maintenances: Maintenance[];
+  invoices: Invoice[];
+  deposits: Deposit[];
   isDemo: boolean;
 };
 export type EntityKind =
@@ -53,7 +73,13 @@ export type EntityKind =
   | "tenant"
   | "contract"
   | "payment"
-  | "expense";
+  | "expense"
+  | "supplier"
+  | "maintenance"
+  | "invoice"
+  | "deposit";
+export type OperationsKind = "supplier" | "maintenance" | "invoice" | "deposit";
+export type AnyEntityKind = EntityKind;
 export type EstateRecord =
   | Property
   | Unit
@@ -61,6 +87,7 @@ export type EstateRecord =
   | Contract
   | Payment
   | Expense;
+export type OperationsRecord = Supplier | Maintenance | Invoice | Deposit;
 export type Installment = {
   date: string;
   amount: number;
@@ -101,6 +128,10 @@ const COLLECTIONS = {
   contract: "contracts",
   payment: "payments",
   expense: "expenses",
+  supplier: "suppliers",
+  maintenance: "maintenances",
+  invoice: "invoices",
+  deposit: "deposits",
 } as const;
 const cents = (amount: number) => Math.round(amount * 100);
 const money = (amountInCents: number) => amountInCents / 100;
@@ -178,6 +209,10 @@ export function emptyState(): EstateState {
     contracts: [],
     payments: [],
     expenses: [],
+    suppliers: [],
+    maintenances: [],
+    invoices: [],
+    deposits: [],
     isDemo: false,
   };
 }
@@ -554,7 +589,7 @@ function reference<T extends { id: string }>(
     throw new Error(`اختر ${label} موجوداً أولاً، أو أضفه قبل حفظ هذا السجل.`);
   return id;
 }
-function newId(kind: EntityKind, state: EstateState): string {
+function newId(kind: AnyEntityKind, state: EstateState): string {
   const records: { id: string }[] = state[COLLECTIONS[kind]];
   let id: string;
   do {
@@ -566,7 +601,7 @@ function newId(kind: EntityKind, state: EstateState): string {
 /** Pure validated upsert; whitelists fields, never mutates the supplied state. */
 export function saveRecord(
   state: EstateState,
-  kind: EntityKind,
+  kind: AnyEntityKind,
   record: Record<string, unknown>,
 ): EstateState {
   if (!Object.prototype.hasOwnProperty.call(COLLECTIONS, kind))
@@ -575,7 +610,7 @@ export function saveRecord(
     throw new Error("بيانات السجل غير صالحة. راجع النموذج ثم حاول مجدداً.");
   const id =
     record.id === undefined ? newId(kind, state) : identifier(record.id);
-  let normalized: EstateRecord;
+  let normalized: EstateRecord | OperationsRecord;
   switch (kind) {
     case "property":
       normalized = {
@@ -711,9 +746,57 @@ export function saveRecord(
         description: text(record.description, "وصف المصروف", 1000),
       };
       break;
+    case "supplier":
+      normalized = {
+        id,
+        name: text(record.name, "اسم المورد"),
+        phone: text(record.phone, "رقم الجوال", 30, true),
+        email: text(record.email, "البريد الإلكتروني", 254, true),
+        category: text(record.category, "تخصص المورد", 100),
+        notes: text(record.notes, "ملاحظات المورد", 2000, true),
+      };
+      break;
+    case "maintenance":
+      normalized = {
+        id,
+        propertyId: reference(record.propertyId, state.properties, "العقار"),
+        unitId: record.unitId ? reference(record.unitId, state.units, "الوحدة") : "",
+        supplierId: record.supplierId ? reference(record.supplierId, state.suppliers, "المورد") : "",
+        title: text(record.title, "عنوان طلب الصيانة"),
+        description: text(record.description, "وصف العطل", 1000),
+        date: requireDate(record.date, "تاريخ طلب الصيانة"),
+        amount: record.amount === undefined || record.amount === "" ? 0 : positiveAmount(record.amount, "التكلفة التقديرية"),
+        priority: choice(record.priority, ["low", "medium", "high"], "الأولوية"),
+        status: choice(record.status, ["open", "in_progress", "done", "cancelled"], "حالة الطلب"),
+      };
+      break;
+    case "invoice":
+      normalized = {
+        id,
+        propertyId: reference(record.propertyId, state.properties, "العقار"),
+        supplierId: record.supplierId ? reference(record.supplierId, state.suppliers, "المورد") : "",
+        number: text(record.number, "رقم الفاتورة"),
+        issueDate: requireDate(record.issueDate, "تاريخ الفاتورة"),
+        dueDate: requireDate(record.dueDate, "تاريخ الاستحقاق"),
+        amount: positiveAmount(record.amount, "مبلغ الفاتورة"),
+        description: text(record.description, "وصف الفاتورة", 1000),
+        status: choice(record.status, ["draft", "unpaid", "paid", "overdue"], "حالة الفاتورة"),
+      };
+      break;
+    case "deposit":
+      normalized = {
+        id,
+        contractId: reference(record.contractId, state.contracts, "العقد"),
+        amount: positiveAmount(record.amount, "مبلغ التأمين"),
+        date: requireDate(record.date, "تاريخ التأمين"),
+        kind: choice(record.kind, ["security", "advance"], "نوع التأمين"),
+        status: choice(record.status, ["held", "returned", "applied"], "حالة التأمين"),
+        note: text(record.note, "ملاحظة التأمين", 2000, true),
+      };
+      break;
   }
   const key = COLLECTIONS[kind];
-  const records: EstateRecord[] = state[key];
+  const records = state[key] as Array<{ id: string }>;
   const exists = records.some((item) => item.id === id);
   const next = exists
     ? records.map((item) => (item.id === id ? normalized : item))
@@ -737,8 +820,14 @@ export function parseEstateState(value: unknown): EstateState {
     "contract",
     "payment",
     "expense",
+    "supplier",
+    "maintenance",
+    "invoice",
+    "deposit",
   ] as const) {
-    const records = raw[COLLECTIONS[kind]];
+    const rawRecords = raw[COLLECTIONS[kind]];
+    const legacyOptional = ["supplier", "maintenance", "invoice", "deposit"].includes(kind);
+    const records = rawRecords === undefined && legacyOptional ? [] : rawRecords;
     if (!Array.isArray(records))
       throw new Error("إحدى قوائم البيانات المحفوظة مفقودة أو غير صالحة.");
     const seen = new Set<string>();

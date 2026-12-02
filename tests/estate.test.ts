@@ -48,6 +48,26 @@ describe("دفتر الحسابات والنسخ الاحتياطية", () => {
   });
 });
 
+describe("مركز التشغيل", () => {
+  it("يقرأ الحالة القديمة دون مصفوفات التشغيل ويقبل سجل مورد صالح", () => {
+    const legacy = emptyState() as Record<string, unknown>;
+    delete legacy.suppliers;
+    delete legacy.maintenances;
+    delete legacy.invoices;
+    delete legacy.deposits;
+    const parsed = parseEstateState(legacy);
+    expect(parsed.suppliers).toEqual([]);
+    const withSupplier = saveRecord(parsed, "supplier", {
+      name: "مؤسسة الاختبار",
+      phone: "0500000000",
+      email: "",
+      category: "كهرباء",
+      notes: "",
+    });
+    expect(withSupplier.suppliers[0].category).toBe("كهرباء");
+  });
+});
+
 const contract = (overrides: Partial<Contract> = {}): Contract => ({
   id: "c1",
   unitId: "u1",

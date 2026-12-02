@@ -66,6 +66,10 @@ const NAMES: Record<
   },
   payment: { title: "دفعة", save: "الدفعة", icon: "wallet-outline" },
   expense: { title: "مصروف", save: "المصروف", icon: "receipt-outline" },
+  supplier: { title: "مورد", save: "المورد", icon: "people-outline" },
+  maintenance: { title: "طلب صيانة", save: "طلب الصيانة", icon: "construct-outline" },
+  invoice: { title: "فاتورة", save: "الفاتورة", icon: "receipt-outline" },
+  deposit: { title: "تأمين", save: "التأمين", icon: "shield-checkmark-outline" },
 };
 
 const STATIC_OPTIONS: Record<string, Option[]> = {
@@ -96,6 +100,32 @@ const STATIC_OPTIONS: Record<string, Option[]> = {
     { value: "utilities", label: "خدمات وفواتير" },
     { value: "management", label: "إدارة" },
     { value: "other", label: "أخرى" },
+  ],
+  priority: [
+    { value: "low", label: "منخفضة" },
+    { value: "medium", label: "متوسطة" },
+    { value: "high", label: "عالية" },
+  ],
+  maintenanceStatus: [
+    { value: "open", label: "مفتوح" },
+    { value: "in_progress", label: "قيد التنفيذ" },
+    { value: "done", label: "منجز" },
+    { value: "cancelled", label: "ملغى" },
+  ],
+  invoiceStatus: [
+    { value: "draft", label: "مسودة" },
+    { value: "unpaid", label: "غير مدفوعة" },
+    { value: "paid", label: "مدفوعة" },
+    { value: "overdue", label: "متأخرة" },
+  ],
+  depositKind: [
+    { value: "security", label: "تأمين مستأجر" },
+    { value: "advance", label: "دفعة مقدمة" },
+  ],
+  depositStatus: [
+    { value: "held", label: "محتفظ به" },
+    { value: "returned", label: "مُعاد" },
+    { value: "applied", label: "مُطبق" },
   ],
 };
 
@@ -283,6 +313,42 @@ const FIELDS: Record<EntityKind, FieldDefinition[]> = {
       placeholder: "مثال: صيانة المكيفات",
     },
   ],
+  supplier: [
+    { key: "name", label: "اسم المورد", required: true, placeholder: "مثال: مؤسسة الصيانة الحديثة" },
+    { key: "phone", label: "رقم الجوال", ltr: true, keyboard: "phone-pad" },
+    { key: "email", label: "البريد الإلكتروني", ltr: true, keyboard: "email-address" },
+    { key: "category", label: "تخصص المورد", required: true, placeholder: "تكييف، كهرباء، سباكة…" },
+    { key: "notes", label: "ملاحظات المورد", multiline: true },
+  ],
+  maintenance: [
+    { key: "propertyId", label: "العقار", required: true, select: "properties" },
+    { key: "unitId", label: "الوحدة", select: "units" },
+    { key: "supplierId", label: "المورد", select: "suppliers" },
+    { key: "title", label: "عنوان الطلب", required: true, placeholder: "مثال: إصلاح تسرب المياه" },
+    { key: "description", label: "وصف العطل", required: true, multiline: true },
+    { key: "date", label: "تاريخ الطلب", required: true, date: true, ltr: true, helper: DATE_HELPER },
+    { key: "amount", label: "التكلفة التقديرية (ر.س)", numeric: true, ltr: true, keyboard: "decimal-pad" },
+    { key: "priority", label: "الأولوية", required: true, select: "priority" },
+    { key: "status", label: "الحالة", required: true, select: "maintenanceStatus" },
+  ],
+  invoice: [
+    { key: "propertyId", label: "العقار", required: true, select: "properties" },
+    { key: "supplierId", label: "المورد", select: "suppliers" },
+    { key: "number", label: "رقم الفاتورة", required: true, ltr: true },
+    { key: "issueDate", label: "تاريخ الفاتورة", required: true, date: true, ltr: true },
+    { key: "dueDate", label: "تاريخ الاستحقاق", required: true, date: true, ltr: true },
+    { key: "amount", label: "مبلغ الفاتورة (ر.س)", required: true, numeric: true, ltr: true, keyboard: "decimal-pad" },
+    { key: "description", label: "وصف الفاتورة", required: true, multiline: true },
+    { key: "status", label: "حالة الفاتورة", required: true, select: "invoiceStatus" },
+  ],
+  deposit: [
+    { key: "contractId", label: "عقد الإيجار", required: true, select: "contracts" },
+    { key: "amount", label: "المبلغ (ر.س)", required: true, numeric: true, ltr: true, keyboard: "decimal-pad" },
+    { key: "date", label: "التاريخ", required: true, date: true, ltr: true },
+    { key: "kind", label: "النوع", required: true, select: "depositKind" },
+    { key: "status", label: "الحالة", required: true, select: "depositStatus" },
+    { key: "note", label: "ملاحظة", multiline: true },
+  ],
 };
 
 const EMPTY_MESSAGES: Record<string, string> = {
@@ -336,6 +402,10 @@ function initialValues(
     contract: { startDate: today(), rent: "2500", frequency: "monthly" },
     payment: { date: today(), amount: "", method: "bank" },
     expense: { date: today(), amount: "", category: "maintenance" },
+    supplier: { category: "" },
+    maintenance: { date: today(), amount: "0", priority: "medium", status: "open" },
+    invoice: { issueDate: today(), dueDate: today(), status: "unpaid" },
+    deposit: { date: today(), kind: "security", status: "held" },
   }[kind];
   for (const field of FIELDS[kind]) {
     const value =
@@ -610,6 +680,11 @@ function EstateFormModal({
         value: contract.id,
         label: `${state.tenants.find((tenant) => tenant.id === contract.tenantId)?.name ?? "مستأجر غير موجود"} — ${unitName(contract.unitId)}`,
         detail: `${contract.startDate} ← ${contract.endDate}`,
+      })),
+      suppliers: state.suppliers.map((supplier) => ({
+        value: supplier.id,
+        label: supplier.name,
+        detail: supplier.category,
       })),
     };
   }, [state, initial?.id]);

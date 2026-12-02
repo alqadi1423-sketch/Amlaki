@@ -385,6 +385,14 @@ export default function MoreScreen() {
               onPress={() => router.push("/(tabs)/ledger")}
             />
           </View>
+          <View style={{ marginTop: 9 }}>
+            <Button
+              label="فتح مركز التشغيل"
+              secondary
+              icon="construct-outline"
+              onPress={() => router.push("/(tabs)/operations")}
+            />
+          </View>
           <Section title="بيانات مساحة العمل" />
           <Card>
             <View style={[s.row, { alignItems: "flex-start" }]}>
