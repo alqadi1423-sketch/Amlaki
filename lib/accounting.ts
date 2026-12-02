@@ -61,7 +61,34 @@ export function buildJournal(state: EstateState): JournalEntry[] {
       { accountCode: "1100", debit: 0, credit: expense.amount, memo: "سداد مصروف" },
     ],
   }));
-  return [...paymentEntries, ...expenseEntries].sort((a, b) => b.date.localeCompare(a.date));
+  const invoiceEntries = state.invoices.flatMap((invoice) => {
+    if (invoice.status === "draft") return [];
+    const payable = {
+      id: `invoice-${invoice.id}-approval`,
+      date: invoice.issueDate,
+      description: `اعتماد فاتورة ${invoice.number}`,
+      source: "expense" as const,
+      lines: [
+        { accountCode: "5900", debit: invoice.amount, credit: 0, memo: invoice.description },
+        { accountCode: "2100", debit: 0, credit: invoice.amount, memo: "التزام للمورد" },
+      ],
+    };
+    if (invoice.status !== "paid") return [payable];
+    return [
+      payable,
+      {
+        id: `invoice-${invoice.id}-payment`,
+        date: invoice.dueDate,
+        description: `سداد فاتورة ${invoice.number}`,
+        source: "expense" as const,
+        lines: [
+          { accountCode: "2100", debit: invoice.amount, credit: 0, memo: "إقفال الالتزام" },
+          { accountCode: "1110", debit: 0, credit: invoice.amount, memo: "سداد للمورد" },
+        ],
+      },
+    ];
+  });
+  return [...paymentEntries, ...expenseEntries, ...invoiceEntries].sort((a, b) => b.date.localeCompare(a.date));
 }
 
 export function isBalanced(lines: JournalLine[]): boolean {

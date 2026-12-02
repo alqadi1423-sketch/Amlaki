@@ -46,6 +46,19 @@ describe("دفتر الحسابات والنسخ الاحتياطية", () => {
       "فشل التحقق",
     );
   });
+  it("يرحل الفاتورة غير المسودة إلى الالتزام ثم السداد دون قيد للمسودة", () => {
+    const state = emptyState();
+    state.invoices = [{
+      id: "invoice-1", propertyId: "p1", supplierId: "s1", number: "INV-1",
+      issueDate: "2026-12-01", dueDate: "2026-12-10", amount: 500,
+      description: "صيانة", status: "paid",
+    }];
+    const paidEntries = buildJournal(state);
+    expect(paidEntries).toHaveLength(2);
+    expect(paidEntries.every((entry) => isBalanced(entry.lines))).toBe(true);
+    state.invoices[0].status = "draft";
+    expect(buildJournal(state)).toHaveLength(0);
+  });
 });
 
 describe("مركز التشغيل", () => {
