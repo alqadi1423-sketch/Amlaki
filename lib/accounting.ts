@@ -78,12 +78,12 @@ export function buildJournal(state: EstateState): JournalEntry[] {
       payable,
       {
         id: `invoice-${invoice.id}-payment`,
-        date: invoice.dueDate,
+        date: invoice.paymentDate,
         description: `سداد فاتورة ${invoice.number}`,
         source: "expense" as const,
         lines: [
           { accountCode: "2100", debit: invoice.amount, credit: 0, memo: "إقفال الالتزام" },
-          { accountCode: "1110", debit: 0, credit: invoice.amount, memo: "سداد للمورد" },
+          { accountCode: invoice.paymentMethod === "cash" ? "1100" : "1110", debit: 0, credit: invoice.amount, memo: "سداد للمورد" },
         ],
       },
     ];

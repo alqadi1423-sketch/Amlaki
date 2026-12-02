@@ -324,6 +324,7 @@ const FIELDS: Record<EntityKind, FieldDefinition[]> = {
     { key: "propertyId", label: "العقار", required: true, select: "properties" },
     { key: "unitId", label: "الوحدة", select: "units" },
     { key: "supplierId", label: "المورد", select: "suppliers" },
+    { key: "invoiceId", label: "الفاتورة المرتبطة", select: "invoices" },
     { key: "title", label: "عنوان الطلب", required: true, placeholder: "مثال: إصلاح تسرب المياه" },
     { key: "description", label: "وصف العطل", required: true, multiline: true },
     { key: "date", label: "تاريخ الطلب", required: true, date: true, ltr: true, helper: DATE_HELPER },
@@ -339,6 +340,8 @@ const FIELDS: Record<EntityKind, FieldDefinition[]> = {
     { key: "dueDate", label: "تاريخ الاستحقاق", required: true, date: true, ltr: true },
     { key: "amount", label: "مبلغ الفاتورة (ر.س)", required: true, numeric: true, ltr: true, keyboard: "decimal-pad" },
     { key: "description", label: "وصف الفاتورة", required: true, multiline: true },
+    { key: "paymentDate", label: "تاريخ السداد", date: true, ltr: true },
+    { key: "paymentMethod", label: "طريقة السداد", select: "method" },
     { key: "status", label: "حالة الفاتورة", required: true, select: "invoiceStatus" },
   ],
   deposit: [
@@ -404,7 +407,7 @@ function initialValues(
     expense: { date: today(), amount: "", category: "maintenance" },
     supplier: { category: "" },
     maintenance: { date: today(), amount: "0", priority: "medium", status: "open" },
-    invoice: { issueDate: today(), dueDate: today(), status: "unpaid" },
+    invoice: { issueDate: today(), dueDate: today(), paymentDate: today(), paymentMethod: "bank", status: "unpaid" },
     deposit: { date: today(), kind: "security", status: "held" },
   }[kind];
   for (const field of FIELDS[kind]) {
@@ -685,6 +688,11 @@ function EstateFormModal({
         value: supplier.id,
         label: supplier.name,
         detail: supplier.category,
+      })),
+      invoices: state.invoices.map((invoice) => ({
+        value: invoice.id,
+        label: invoice.number,
+        detail: `${invoice.amount} ر.س · ${invoice.status}`,
       })),
     };
   }, [state, initial?.id]);

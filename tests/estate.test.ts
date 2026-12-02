@@ -51,7 +51,7 @@ describe("دفتر الحسابات والنسخ الاحتياطية", () => {
     state.invoices = [{
       id: "invoice-1", propertyId: "p1", supplierId: "s1", number: "INV-1",
       issueDate: "2026-12-01", dueDate: "2026-12-10", amount: 500,
-      description: "صيانة", status: "paid",
+      description: "صيانة", paymentDate: "2026-12-11", paymentMethod: "cash", status: "paid",
     }];
     const paidEntries = buildJournal(state);
     expect(paidEntries).toHaveLength(2);

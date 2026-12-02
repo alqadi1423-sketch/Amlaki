@@ -40,7 +40,7 @@ export type Expense = {
 };
 export type Supplier = { id: string; name: string; phone: string; email: string; category: string; notes: string };
 export type Maintenance = {
-  id: string; propertyId: string; unitId: string; supplierId: string; title: string;
+  id: string; propertyId: string; unitId: string; supplierId: string; invoiceId: string; title: string;
   description: string; date: string; amount: number;
   priority: "low" | "medium" | "high";
   status: "open" | "in_progress" | "done" | "cancelled";
@@ -48,6 +48,7 @@ export type Maintenance = {
 export type Invoice = {
   id: string; propertyId: string; supplierId: string; number: string;
   issueDate: string; dueDate: string; amount: number; description: string;
+  paymentDate: string; paymentMethod: "bank" | "cash" | "transfer";
   status: "draft" | "unpaid" | "paid" | "overdue";
 };
 export type Deposit = {
@@ -762,6 +763,7 @@ export function saveRecord(
         propertyId: reference(record.propertyId, state.properties, "العقار"),
         unitId: record.unitId ? reference(record.unitId, state.units, "الوحدة") : "",
         supplierId: record.supplierId ? reference(record.supplierId, state.suppliers, "المورد") : "",
+        invoiceId: record.invoiceId ? reference(record.invoiceId, state.invoices, "الفاتورة") : "",
         title: text(record.title, "عنوان طلب الصيانة"),
         description: text(record.description, "وصف العطل", 1000),
         date: requireDate(record.date, "تاريخ طلب الصيانة"),
@@ -780,6 +782,8 @@ export function saveRecord(
         dueDate: requireDate(record.dueDate, "تاريخ الاستحقاق"),
         amount: positiveAmount(record.amount, "مبلغ الفاتورة"),
         description: text(record.description, "وصف الفاتورة", 1000),
+        paymentDate: record.paymentDate ? requireDate(record.paymentDate, "تاريخ السداد") : requireDate(record.dueDate, "تاريخ الاستحقاق"),
+        paymentMethod: choice(record.paymentMethod ?? "bank", ["bank", "cash", "transfer"], "طريقة السداد"),
         status: choice(record.status, ["draft", "unpaid", "paid", "overdue"], "حالة الفاتورة"),
       };
       break;
