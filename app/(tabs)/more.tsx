@@ -3,9 +3,10 @@ import { Linking, Modal, Pressable, View } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { router } from "expo-router";
 import * as FileSystem from "expo-file-system/legacy";
+import * as DocumentPicker from "expo-document-picker";
 import { useEstate } from "@/lib/estate-context";
 import { formatMoney, getContractBalance, type EntityKind } from "@/lib/estate";
-import { serializeBackup } from "@/lib/accounting";
+import { serializeBackup, verifyBackup } from "@/lib/accounting";
 import FormModal from "@/components/estate/forms";
 import {
   C,
@@ -25,7 +26,7 @@ import {
 } from "@/components/estate/ui";
 
 export default function MoreScreen() {
-  const { state, ready, error, reset } = useEstate();
+  const { state, ready, error, reset, restore } = useEstate();
   const [tab, setTab] = useState<"tenants" | "settings">("settings");
   const [search, setSearch] = useState("");
   const [expanded, setExpanded] = useState<string | null>(null);
@@ -37,6 +38,7 @@ export default function MoreScreen() {
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
   const [backupBusy, setBackupBusy] = useState(false);
+  const [restoreBusy, setRestoreBusy] = useState(false);
   if (!ready) return <Loading />;
   const doReset = async () => {
     if (!resetMode || saving) return;
@@ -68,6 +70,28 @@ export default function MoreScreen() {
       setMessage(e instanceof Error ? e.message : "تعذّر إنشاء النسخة الاحتياطية.");
     } finally {
       setBackupBusy(false);
+    }
+  };
+  const restoreLocalBackup = async () => {
+    if (restoreBusy) return;
+    setRestoreBusy(true);
+    setMessage(null);
+    try {
+      const result = await DocumentPicker.getDocumentAsync({
+        type: "application/json",
+        copyToCacheDirectory: true,
+        multiple: false,
+      });
+      if (result.canceled) return;
+      const file = result.assets[0];
+      const raw = await FileSystem.readAsStringAsync(file.uri);
+      const restored = verifyBackup(JSON.parse(raw));
+      await restore(restored);
+      setMessage("تم التحقق من النسخة واستعادتها. حُفظت نسخة أمان تلقائية من البيانات السابقة قبل الاستبدال.");
+    } catch (e) {
+      setMessage(e instanceof Error ? e.message : "تعذّرت استعادة النسخة. لم تتغير البيانات الحالية.");
+    } finally {
+      setRestoreBusy(false);
     }
   };
   const filtered = state.tenants.filter((t) =>
@@ -387,6 +411,14 @@ export default function MoreScreen() {
               secondary
               icon="download-outline"
               onPress={() => void createLocalBackup()}
+            />
+          </View>
+          <View style={{ marginTop: 9 }}>
+            <Button
+              label={restoreBusy ? "جاري التحقق والاستعادة…" : "استعادة نسخة احتياطية"}
+              secondary
+              icon="cloud-upload-outline"
+              onPress={() => void restoreLocalBackup()}
             />
           </View>
           {state.isDemo && (

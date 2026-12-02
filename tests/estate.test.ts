@@ -19,6 +19,7 @@ import {
 import {
   createEstateStore,
   ESTATE_STORAGE_KEY,
+  ESTATE_PRE_RESTORE_BACKUP_KEY,
   type LocalEstateStorage,
 } from "../lib/estate-context";
 import { buildJournal, createBackup, getTrialBalance, isBalanced, verifyBackup } from "../lib/accounting";
@@ -703,6 +704,21 @@ const newProperty = (name: string) => ({
 });
 
 describe("local persistence store used by EstateProvider", () => {
+  it("saves a verified pre-restore safety copy before replacing the state", async () => {
+    const { storage, read } = memoryStorage();
+    const store = createEstateStore(storage);
+    await store.initialize();
+    const current = store.getSnapshot().state;
+    const replacement = emptyState();
+    await store.restore(replacement);
+    expect(store.getSnapshot().state).toEqual(replacement);
+    const safety = JSON.parse(
+      storage.setItem.mock.calls.find(([key]) => key === ESTATE_PRE_RESTORE_BACKUP_KEY)![1],
+    );
+    expect(safety.format).toBe("amlaki-backup");
+    expect(safety.data).toEqual(current);
+    expect(JSON.parse(read()!).isDemo).toBe(false);
+  });
   it("starts empty/not ready and persists first-launch demo once even when initialized twice", async () => {
     const { storage, read } = memoryStorage(null);
     const gate = deferred();

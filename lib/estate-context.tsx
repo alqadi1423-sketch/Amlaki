@@ -14,9 +14,11 @@ import {
   type EntityKind,
   type EstateState,
 } from "./estate";
+import { createBackup } from "./accounting";
 
 /** Prototype only: unencrypted on-device storage; no backend sync or authentication. */
 export const ESTATE_STORAGE_KEY = "amlaki.estate.v1";
+export const ESTATE_PRE_RESTORE_BACKUP_KEY = "amlaki.estate.pre-restore.v1";
 
 type EstateSnapshot = {
   state: EstateState;
@@ -26,6 +28,7 @@ type EstateSnapshot = {
 type EstateContextValue = EstateSnapshot & {
   save: (kind: EntityKind, record: Record<string, unknown>) => Promise<void>;
   reset: (mode: "empty" | "demo") => Promise<void>;
+  restore: (next: EstateState) => Promise<void>;
 };
 export type LocalEstateStorage = {
   getItem: (key: string) => Promise<string | null>;
@@ -161,6 +164,25 @@ export function createEstateStore(storage: LocalEstateStorage = AsyncStorage) {
       await persist(mode === "demo" ? createDemoState() : emptyState());
       blocked = false;
     });
+  const restore = (next: EstateState): Promise<void> =>
+    enqueue(async () => {
+      if (blocked)
+        throw new Error(
+          "لا يمكن الاستعادة لأن البيانات الحالية لم تُحمّل بصورة سليمة. أعد فتح التطبيق أو استخدم إعادة التهيئة أولاً.",
+        );
+      const validated = parseEstateState(next);
+      try {
+        await storage.setItem(
+          ESTATE_PRE_RESTORE_BACKUP_KEY,
+          JSON.stringify(createBackup(snapshot.state)),
+        );
+        await persist(validated);
+      } catch (cause) {
+        throw cause instanceof Error
+          ? cause
+          : new Error("تعذّرت استعادة النسخة. بقيت البيانات الحالية دون تغيير.");
+      }
+    });
   return {
     getSnapshot: () => snapshot,
     subscribe: (listener: () => void) => {
@@ -172,6 +194,7 @@ export function createEstateStore(storage: LocalEstateStorage = AsyncStorage) {
     initialize,
     save,
     reset,
+    restore,
   };
 }
 
@@ -187,7 +210,7 @@ export function EstateProvider({ children }: { children: React.ReactNode }) {
   }, [store]);
   return (
     <EstateContext.Provider
-      value={{ ...snapshot, save: store.save, reset: store.reset }}
+      value={{ ...snapshot, save: store.save, reset: store.reset, restore: store.restore }}
     >
       {children}
     </EstateContext.Provider>
