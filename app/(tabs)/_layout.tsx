@@ -86,6 +86,20 @@ export default function TabLayout() {
         }}
       />
       <Tabs.Screen
+        name="collections"
+        options={{
+          title: "التحصيل",
+          tabBarIcon: ({ color, focused }) => (
+            <Ionicons
+              name={focused ? "wallet" : "wallet-outline"}
+              size={23}
+              color={typeof color === "string" ? color : C.teal}
+            />
+          ),
+        }}
+      />
+      <Tabs.Screen name="ledger" options={{ href: null }} />
+      <Tabs.Screen
         name="more"
         options={{
           title: "المزيد",

@@ -21,10 +21,31 @@ import {
   ESTATE_STORAGE_KEY,
   type LocalEstateStorage,
 } from "../lib/estate-context";
+import { buildJournal, createBackup, getTrialBalance, isBalanced, verifyBackup } from "../lib/accounting";
 
 vi.mock("@react-native-async-storage/async-storage", () => ({
   default: { getItem: vi.fn(), setItem: vi.fn() },
 }));
+
+describe("دفتر الحسابات والنسخ الاحتياطية", () => {
+  it("يشتق قيوداً متوازنة وميزان مراجعة من العمليات", () => {
+    const state = createDemoState();
+    const entries = buildJournal(state);
+    expect(entries.length).toBe(state.payments.length + state.expenses.length);
+    expect(entries.every((entry) => isBalanced(entry.lines))).toBe(true);
+    const trial = getTrialBalance(state);
+    expect(trial.find((account) => account.code === "4100")?.credit).toBeGreaterThan(0);
+  });
+
+  it("يتحقق من بصمة النسخة الاحتياطية ويرفض العبث بها", () => {
+    const state = emptyState();
+    const backup = createBackup(state, "2026-12-02T00:00:00.000Z");
+    expect(verifyBackup(backup)).toEqual(state);
+    expect(() => verifyBackup({ ...backup, data: { ...state, isDemo: true } })).toThrow(
+      "فشل التحقق",
+    );
+  });
+});
 
 const contract = (overrides: Partial<Contract> = {}): Contract => ({
   id: "c1",

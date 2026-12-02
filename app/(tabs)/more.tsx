@@ -2,8 +2,10 @@ import React, { useState } from "react";
 import { Linking, Modal, Pressable, View } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { router } from "expo-router";
+import * as FileSystem from "expo-file-system/legacy";
 import { useEstate } from "@/lib/estate-context";
 import { formatMoney, getContractBalance, type EntityKind } from "@/lib/estate";
+import { serializeBackup } from "@/lib/accounting";
 import FormModal from "@/components/estate/forms";
 import {
   C,
@@ -34,6 +36,7 @@ export default function MoreScreen() {
   const [resetMode, setResetMode] = useState<"empty" | "demo" | null>(null);
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
+  const [backupBusy, setBackupBusy] = useState(false);
   if (!ready) return <Loading />;
   const doReset = async () => {
     if (!resetMode || saving) return;
@@ -49,6 +52,22 @@ export default function MoreScreen() {
       );
     } finally {
       setSaving(false);
+    }
+  };
+  const createLocalBackup = async () => {
+    if (backupBusy) return;
+    setBackupBusy(true);
+    setMessage(null);
+    try {
+      const directory = FileSystem.documentDirectory;
+      if (!directory) throw new Error("لا يتوفر مجلد مستندات على هذا الجهاز.");
+      const path = `${directory}amlaki-backup-${new Date().toISOString().slice(0, 10)}.json`;
+      await FileSystem.writeAsStringAsync(path, serializeBackup(state));
+      setMessage("تم إنشاء نسخة احتياطية متحقق من سلامتها داخل مستندات التطبيق. انقلها إلى مكان آمن قبل حذف التطبيق.");
+    } catch (e) {
+      setMessage(e instanceof Error ? e.message : "تعذّر إنشاء النسخة الاحتياطية.");
+    } finally {
+      setBackupBusy(false);
     }
   };
   const filtered = state.tenants.filter((t) =>
@@ -335,6 +354,13 @@ export default function MoreScreen() {
               </View>
             ))}
           </Card>
+          <View style={{ marginTop: 13 }}>
+            <Button
+              label="فتح الدفتر المحاسبي وميزان المراجعة"
+              icon="calculator-outline"
+              onPress={() => router.push("/(tabs)/ledger")}
+            />
+          </View>
           <Section title="بيانات مساحة العمل" />
           <Card>
             <View style={[s.row, { alignItems: "flex-start" }]}>
@@ -348,13 +374,21 @@ export default function MoreScreen() {
                   البيانات محفوظة على هذا الجهاز
                 </T>
                 <T style={{ fontSize: 11, color: C.muted, marginTop: 5 }}>
-                  هذه نسخة أولية بحفظ محلي، دون مزامنة سحابية أو حسابات موظفين.
+                  هذه نسخة محلية بحفظ متسلسل، دون مزامنة سحابية أو حسابات موظفين.
                   حذف بيانات التطبيق أو إزالته قد يفقدك السجلات. لا تستخدمها
                   وحدها لحفظ سجلات مالية حساسة.
                 </T>
               </View>
             </View>
           </Card>
+          <View style={{ marginTop: 13 }}>
+            <Button
+              label={backupBusy ? "جاري إنشاء النسخة…" : "إنشاء نسخة احتياطية الآن"}
+              secondary
+              icon="download-outline"
+              onPress={() => void createLocalBackup()}
+            />
+          </View>
           {state.isDemo && (
             <View style={{ marginTop: 13 }}>
               <Card
@@ -419,9 +453,9 @@ export default function MoreScreen() {
           <Card>
             <T style={{ color: C.muted, fontSize: 11 }}>
               التقارير مبنية على الأساس النقدي: الإيرادات بتاريخ تسجيل الدفعة،
-              والمصروفات بتاريخ تسجيلها. الاستحقاقات تحسب من تواريخ العقد ودورية
-              السداد، وتوزع الدفعات على الأقدم أولًا. لا تشمل هذه النسخة ضريبة
-              القيمة المضافة أو القيود المزدوجة أو التكامل مع إيجار.
+              والمصروفات بتاريخ تسجيلها. الدفتر المحاسبي يشتق قيودًا متوازنة من
+              نفس العمليات، والاستحقاقات توزع الدفعات على الأقدم أولًا. لا تشمل
+              هذه المرحلة بعد المزامنة السحابية أو ضريبة القيمة المضافة.
             </T>
           </Card>
           <T
