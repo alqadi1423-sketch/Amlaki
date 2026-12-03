@@ -1,0 +1,55 @@
+# Builds an x86_64 release APK, runs it on an Android emulator and taps
+# through the main screens; fails if a tap does nothing or the app crashes.
+name: Android smoke test
+
+on:
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - run: pnpm install --frozen-lockfile
+      - run: npx expo prebuild --platform android --no-install --clean
+        env:
+          EXPO_NO_TELEMETRY: "1"
+      - uses: gradle/actions/setup-gradle@v4
+      # Same release build as android.yml, compiled for the x86_64 emulator.
+      - name: Build an x86_64 release APK
+        working-directory: android
+        run: ./gradlew assembleRelease --no-daemon -PreactNativeArchitectures=x86_64
+      - run: cp android/app/build/outputs/apk/release/app-release.apk app.apk
+
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          arch: x86_64
+          target: google_apis
+          disable-animations: true
+          script: |
+            adb install -r app.apk
+            adb logcat -c
+            adb shell monkey -p com.amlaki.app -c android.intent.category.LAUNCHER 1
+            sleep 40
+            adb shell pidof com.amlaki.app || echo "APP NOT RUNNING"
+            adb shell dumpsys activity activities | grep -E "mResumedActivity|topResumedActivity" || true
+            adb logcat -d -v brief | grep -E "FATAL|AndroidRuntime: |E/ReactNativeJS" | head -100 || true
+            python3 .github/smoke_taps.py
