@@ -18,10 +18,28 @@ jobs:
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
 
-      - name: Download the APK
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - run: pnpm install --frozen-lockfile
+      - run: npx expo prebuild --platform android --no-install --clean
         env:
-          GH_TOKEN: ${{ github.token }}
-        run: gh release download build-2 -R ${{ github.repository }} -p '*.apk' -O app.apk
+          EXPO_NO_TELEMETRY: "1"
+      - uses: gradle/actions/setup-gradle@v4
+      # Same release build as android.yml, compiled for the x86_64 emulator.
+      - name: Build an x86_64 release APK
+        working-directory: android
+        run: ./gradlew assembleRelease --no-daemon -PreactNativeArchitectures=x86_64
+      - run: cp android/app/build/outputs/apk/release/app-release.apk app.apk
 
       - uses: reactivecircus/android-emulator-runner@v2
         with:
@@ -37,7 +55,7 @@ jobs:
             adb shell pidof com.amlaki.app || echo "APP NOT RUNNING"
             adb shell dumpsys activity activities | grep -E "mResumedActivity|topResumedActivity" || true
             echo "===== LOGCAT ====="
-            adb logcat -d -v brief | grep -E "AndroidRuntime|ReactNative|ReactNativeJS|expo|Expo|FATAL|libc|DEBUG|unknown|Hermes|SoLoader|amlaki" | head -400
+            adb logcat -d -v brief | grep -E "AndroidRuntime|ReactNative|ReactNativeJS|expo|Expo|FATAL|libc |DEBUG|Hermes|SoLoader|amlaki|Error" | head -400
             adb exec-out screencap -p > shot.png
 
       - uses: actions/upload-artifact@v4
