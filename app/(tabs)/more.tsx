@@ -8,6 +8,8 @@ import { useEstate } from "@/lib/estate-context";
 import { formatMoney, getContractBalance, type EntityKind } from "@/lib/estate";
 import { serializeBackup, verifyBackup } from "@/lib/accounting";
 import FormModal from "@/components/estate/forms";
+import { Button as UIButton } from "@/components/ui/button";
+import { Text as UIText } from "@/components/ui/text";
 import {
   C,
   T,
@@ -488,23 +490,18 @@ export default function MoreScreen() {
               />
             </View>
           )}
-          <Pressable
-            accessibilityRole="button"
+          <UIButton
+            variant="ghost"
             onPress={() => {
               setMessage(null);
               setResetMode("demo");
             }}
-            style={{
-              minHeight: 50,
-              justifyContent: "center",
-              alignItems: "center",
-              marginTop: 9,
-            }}
+            className="mt-2"
           >
-            <T style={{ color: C.muted, fontSize: 11 }}>
+            <UIText className="font-cairo text-[11px] text-muted-foreground">
               تحميل البيانات التجريبية من جديد
-            </T>
-          </Pressable>
+            </UIText>
+          </UIButton>
           <Section title="عن الحسابات" />
           <Card>
             <T style={{ color: C.muted, fontSize: 11 }}>
@@ -592,38 +589,21 @@ export default function MoreScreen() {
                 {message}
               </T>
             )}
-            <Pressable
-              accessibilityRole="button"
+            <Button
+              label={saving ? "جاري الحفظ…" : "نعم، استبدال البيانات الحالية"}
               disabled={saving}
               onPress={doReset}
-              style={{
-                backgroundColor: C.teal,
-                minHeight: 49,
-                borderRadius: 14,
-                alignItems: "center",
-                justifyContent: "center",
-                opacity: saving ? 0.6 : 1,
-              }}
-            >
-              <T bold style={{ color: C.white, fontSize: 12 }}>
-                {saving ? "جاري الحفظ…" : "نعم، استبدال البيانات الحالية"}
-              </T>
-            </Pressable>
-            <Pressable
-              accessibilityRole="button"
+            />
+            <UIButton
+              variant="ghost"
               disabled={saving}
               onPress={() => setResetMode(null)}
-              style={{
-                minHeight: 48,
-                alignItems: "center",
-                justifyContent: "center",
-                marginTop: 5,
-              }}
+              className="mt-1"
             >
-              <T style={{ color: C.muted, fontSize: 12 }}>
+              <UIText className="font-cairo text-xs text-muted-foreground">
                 إلغاء، الاحتفاظ ببياناتي
-              </T>
-            </Pressable>
+              </UIText>
+            </UIButton>
           </View>
         </View>
       </Modal>

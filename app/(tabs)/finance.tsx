@@ -23,6 +23,9 @@ import {
 import { useEstate } from "@/lib/estate-context";
 import FormModal from "@/components/estate/forms";
 import { Badge, Button, C, Card, Empty, PageHeader, Screen, T } from "@/components/estate/ui";
+import { Button as UIButton } from "@/components/ui/button";
+import { Text as UIText } from "@/components/ui/text";
+import { cn } from "@/lib/utils";
 
 type Segment = "reports" | "payments" | "expenses";
 type Period = "month" | "previous" | "year" | "custom";
@@ -87,15 +90,15 @@ function FilterChip({ label, selected, onPress }: {
   onPress: () => void;
 }) {
   return (
-    <Pressable
-      accessibilityRole="button"
+    <UIButton
+      variant={selected ? "default" : "outline"}
       accessibilityLabel={label}
       accessibilityState={{ selected }}
       onPress={onPress}
-      style={({ pressed }) => [styles.chip, selected && styles.chipSelected, pressed && styles.pressed]}
+      className={cn("rounded-[11px] border px-3", selected ? "border-primary" : "border-border bg-card")}
     >
-      <T bold style={[styles.chipText, selected && styles.chipTextSelected]}>{label}</T>
-    </Pressable>
+      <UIText className={cn("text-[11px]", !selected && "text-muted-foreground")}>{label}</UIText>
+    </UIButton>
   );
 }
 
@@ -431,30 +434,30 @@ export default function FinanceScreen() {
           title="المالية"
           subtitle="كل ريال، في مكانه."
           action={
-            <Pressable
-              accessibilityRole="button"
+            <UIButton
+              size="icon"
               accessibilityLabel={segment === "expenses" ? "إضافة مصروف" : "إضافة دفعة"}
-              accessibilityState={{ disabled: !ready || !!error }}
               disabled={!ready || !!error}
               onPress={() => openAdd()}
-              style={({ pressed }) => [styles.addButton, (!ready || !!error) && styles.disabled, pressed && styles.pressed]}
+              className="h-12 w-12"
             >
               <Ionicons name="add" size={26} color={C.white} />
-            </Pressable>
+            </UIButton>
           }
         />
         <View style={styles.segments}>
           {SEGMENTS.map((item) => (
-            <Pressable
+            <UIButton
               key={item.id}
-              accessibilityRole="tab"
+              variant="ghost"
+              role="tab"
               accessibilityLabel={item.label}
               accessibilityState={{ selected: segment === item.id }}
               onPress={() => setSegment(item.id)}
-              style={({ pressed }) => [styles.segment, segment === item.id && styles.segmentSelected, pressed && styles.pressed]}
+              className={cn("flex-1", segment === item.id && "bg-card shadow-sm shadow-black/5")}
             >
-              <T bold style={[styles.segmentText, segment === item.id && styles.segmentTextSelected]}>{item.label}</T>
-            </Pressable>
+              <UIText className={cn("text-[13px]", segment === item.id ? "text-primary" : "text-muted-foreground")}>{item.label}</UIText>
+            </UIButton>
           ))}
         </View>
         {!ready ? (
@@ -584,19 +587,11 @@ const styles = StyleSheet.create({
   pressed: { opacity: 0.68 },
   disabled: { opacity: 0.35 },
   small: { fontSize: 11, lineHeight: 20, color: C.muted, textAlign: "right" },
-  addButton: { width: 48, height: 48, borderRadius: 16, backgroundColor: C.teal, alignItems: "center", justifyContent: "center" },
   segments: { flexDirection: "row-reverse", backgroundColor: "#E9EDE6", borderRadius: 16, padding: 5, gap: 4, marginBottom: 18 },
-  segment: { flex: 1, minHeight: 48, borderRadius: 12, alignItems: "center", justifyContent: "center" },
-  segmentSelected: { backgroundColor: C.white, shadowColor: C.teal, shadowOpacity: 0.06, shadowRadius: 5, shadowOffset: { width: 0, height: 2 }, elevation: 2 },
-  segmentText: { fontSize: 13, color: C.muted },
-  segmentTextSelected: { color: C.teal },
   filters: { padding: 14, borderRadius: 18 },
   filterHeading: { flexDirection: "row-reverse", alignItems: "center", gap: 7, marginBottom: 10 },
   filterTitle: { fontSize: 12 },
   periods: { flexDirection: "row-reverse", flexWrap: "wrap", gap: 7 },
-  chip: { minHeight: 48, paddingHorizontal: 12, justifyContent: "center", borderWidth: 1, borderColor: C.border, borderRadius: 11, backgroundColor: C.white },
-  chipSelected: { backgroundColor: C.teal, borderColor: C.teal },
-  chipText: { fontSize: 11, lineHeight: 21, color: C.muted },
   chipTextSelected: { color: C.white },
   filterDivider: { height: 1, backgroundColor: C.border, marginVertical: 12 },
   propertyChips: { flexDirection: "row-reverse", gap: 7, flexGrow: 1, paddingVertical: 4 },

@@ -19,7 +19,7 @@ function ColorSwatch({ name, value }: { name: PaletteName; value: string }) {
         <View className="h-6 w-6 rounded-full border border-border" style={{ backgroundColor: value }} />
         <Text className="text-sm font-semibold text-foreground">{name}</Text>
       </View>
-      <Text className="text-xs font-mono text-muted">{value}</Text>
+      <Text className="text-xs font-mono text-muted-foreground">{value}</Text>
     </View>
   );
 }
@@ -114,7 +114,7 @@ export default function ThemeLabScreen() {
             <Text className="text-lg font-bold text-foreground">
               Tailwind tokens
             </Text>
-            <Text className="mt-1 text-sm text-muted">
+            <Text className="mt-1 text-sm text-muted-foreground">
               Buttons and badges driven by global {colorScheme} palette
             </Text>
 
@@ -183,10 +183,10 @@ export default function ThemeLabScreen() {
               <Text className="text-base font-semibold text-foreground">
                 useColors()
               </Text>
-              <Text className="mt-1 text-sm text-muted">
+              <Text className="mt-1 text-sm text-muted-foreground">
                 Background: {colors.background} • Text: {colors.text} • Tint: {colors.tint}
               </Text>
-              <Text className="text-xs text-muted">
+              <Text className="text-xs text-muted-foreground">
                 (Pressable uses style; Tailwind on Pressable is disabled via remap)
               </Text>
               <View className="mt-3 gap-2">
@@ -196,7 +196,7 @@ export default function ThemeLabScreen() {
                     Press count: {pressCount}
                   </Text>
                 </View>
-                <Text className="text-sm text-muted">
+                <Text className="text-sm text-muted-foreground">
                   Last action: {lastAction}
                 </Text>
               </View>
@@ -207,7 +207,7 @@ export default function ThemeLabScreen() {
             <Text className="text-lg font-bold text-foreground">
               Palette values
             </Text>
-            <Text className="mt-1 text-sm text-muted">
+            <Text className="mt-1 text-sm text-muted-foreground">
               Live values for the selected scheme
             </Text>
             <View className="mt-3 gap-2">
