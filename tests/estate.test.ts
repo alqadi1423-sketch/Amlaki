@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   createDemoState,
+  deleteRecord,
   emptyState,
   formatDate,
   formatMoney,
@@ -20,6 +21,7 @@ import {
   createEstateStore,
   ESTATE_STORAGE_KEY,
   ESTATE_PRE_RESTORE_BACKUP_KEY,
+  MAX_ACTIVITIES,
   type LocalEstateStorage,
 } from "../lib/estate-context";
 import { buildJournal, createBackup, getTrialBalance, isBalanced, verifyBackup } from "../lib/accounting";
@@ -374,6 +376,7 @@ describe("reporting and occupancy", () => {
           date: "2026-02-01",
           category: "maintenance",
           description: "صيانة",
+          method: "cash",
         },
         {
           id: "e2",
@@ -382,6 +385,7 @@ describe("reporting and occupancy", () => {
           date: "2026-02-28",
           category: "management",
           description: "إدارة",
+          method: "cash",
         },
         {
           id: "e3",
@@ -390,6 +394,7 @@ describe("reporting and occupancy", () => {
           date: "2026-01-31",
           category: "other",
           description: "سابق",
+          method: "cash",
         },
       ],
     };
@@ -1042,5 +1047,120 @@ describe("local persistence store used by EstateProvider", () => {
     expect(store.getSnapshot().state.payments).toHaveLength(1);
     expect(store.getSnapshot().state.payments[0].amount).toBe(3000);
     expect(store.getSnapshot().error).toBeNull();
+  });
+});
+
+describe("مراجعة ديسمبر: الحذف وتوحيد الأرقام والتأمينات", () => {
+  const withContract = (): EstateState => ({
+    ...baseState(),
+    contracts: [contract()],
+    payments: [receipt(500, "2026-02-01")],
+  });
+
+  it("refuses to delete a record that other records still reference", () => {
+    const state = withContract();
+    expect(() => deleteRecord(state, "contract", "c1")).toThrow("مرتبط بـ 1 دفعات");
+    expect(() => deleteRecord(state, "property", "p1")).toThrow("وحدات");
+    expect(() => deleteRecord(state, "tenant", "t1")).toThrow("عقود");
+  });
+
+  it("deletes a free record immutably and then allows deleting its parent", () => {
+    const state = withContract();
+    const withoutPayment = deleteRecord(state, "payment", "payment-1");
+    expect(withoutPayment.payments).toHaveLength(0);
+    expect(state.payments).toHaveLength(1);
+    expect(deleteRecord(withoutPayment, "contract", "c1").contracts).toHaveLength(0);
+    expect(() => deleteRecord(state, "payment", "missing")).toThrow("غير موجود");
+  });
+
+  it("store.remove persists the deletion and logs it in Arabic", async () => {
+    const { storage, read } = memoryStorage(JSON.stringify(withContract()));
+    const store = createEstateStore(storage);
+    await store.initialize();
+    await store.remove("payment", "payment-1");
+    const saved = JSON.parse(read()!) as EstateState;
+    expect(saved.payments).toHaveLength(0);
+    expect(saved.activities.at(-1)).toMatchObject({ action: "delete", entityId: "payment-1", summary: "حذف دفعة" });
+    await expect(store.remove("property", "p1")).rejects.toThrow("مرتبط");
+  });
+
+  it("logs the generated id of a created record with an Arabic summary", async () => {
+    const { storage } = memoryStorage();
+    const store = createEstateStore(storage);
+    await store.initialize();
+    await store.save("property", { name: "الملقا", city: "الرياض", district: "الملقا", type: "residential" });
+    const { properties, activities } = store.getSnapshot().state;
+    expect(activities.at(-1)).toMatchObject({ action: "create", entityId: properties[0].id, summary: "إضافة عقار" });
+  });
+
+  it("caps the activity log so the single storage value stays readable on Android", async () => {
+    const old = Array.from({ length: MAX_ACTIVITIES + 50 }, (_, index) => ({
+      id: `a${index}`, at: "2026-01-01T00:00:00.000Z", action: "create", entity: "property", entityId: "p1", summary: "قديم",
+    }));
+    const { storage } = memoryStorage(JSON.stringify({ ...baseState(), activities: old }));
+    const store = createEstateStore(storage);
+    await store.initialize();
+    await store.save("tenant", { name: "سالم", phone: "0500000000", email: "" });
+    const { activities } = store.getSnapshot().state;
+    expect(activities).toHaveLength(MAX_ACTIVITIES);
+    expect(activities.at(-1)?.summary).toBe("إضافة مستأجر");
+  });
+
+  it("counts approved invoices as expenses so the dashboard matches the ledger", () => {
+    const state: EstateState = {
+      ...withContract(),
+      invoices: [
+        { id: "i1", propertyId: "p1", supplierId: "", number: "1", issueDate: "2026-02-10", dueDate: "2026-02-20", amount: 300, description: "سباكة", paymentDate: "2026-02-20", paymentMethod: "bank", status: "unpaid" },
+        { id: "i2", propertyId: "p1", supplierId: "", number: "2", issueDate: "2026-02-11", dueDate: "2026-02-20", amount: 999, description: "مسودة", paymentDate: "2026-02-20", paymentMethod: "bank", status: "draft" },
+      ],
+    };
+    const metrics = getMetrics(state, "2026-01-01", "2026-12-31", "all", "2026-03-01");
+    expect(metrics.expenses).toBe(300);
+    const trial = getTrialBalance(state);
+    const ledgerExpenses = trial.filter((row) => row.type === "expense").reduce((sum, row) => sum + row.balance, 0);
+    const ledgerIncome = -trial.filter((row) => row.type === "income").reduce((sum, row) => sum + row.balance, 0);
+    expect(metrics.net).toBe(ledgerIncome - ledgerExpenses);
+  });
+
+  it("posts maintenance invoices to the maintenance account and expenses by payment method", () => {
+    const state: EstateState = {
+      ...baseState(),
+      expenses: [{ id: "e1", propertyId: "p1", amount: 80, date: "2026-02-01", category: "utilities", description: "كهرباء", method: "bank" }],
+      invoices: [{ id: "i1", propertyId: "p1", supplierId: "", number: "1", issueDate: "2026-02-10", dueDate: "2026-02-20", amount: 300, description: "سباكة", paymentDate: "2026-02-20", paymentMethod: "bank", status: "unpaid" }],
+      maintenances: [{ id: "m1", propertyId: "p1", unitId: "", supplierId: "", invoiceId: "i1", title: "تسرب", description: "تسرب", date: "2026-02-09", amount: 0, priority: "high", status: "done" }],
+    };
+    const journal = buildJournal(state);
+    expect(journal.find((entry) => entry.id === "expense-e1")?.lines[1].accountCode).toBe("1110");
+    expect(journal.find((entry) => entry.id === "invoice-i1-approval")?.lines[0].accountCode).toBe("5100");
+  });
+
+  it("reads legacy expenses without a method as cash", () => {
+    const legacy = { ...baseState(), expenses: [{ id: "e1", propertyId: "p1", amount: 50, date: "2026-02-01", category: "other", description: "قديم" }] };
+    expect(parseEstateState(JSON.parse(JSON.stringify(legacy))).expenses[0].method).toBe("cash");
+  });
+
+  it("records tenant deposits as a liability and settles them on their settlement date", () => {
+    let state = withContract();
+    state = saveRecord(state, "deposit", { id: "d1", contractId: "c1", amount: 1000, date: "2026-01-31", kind: "security", status: "held", note: "" });
+    state = saveRecord(state, "deposit", { id: "d2", contractId: "c1", amount: 400, date: "2026-01-31", kind: "security", status: "returned", settledDate: "2026-05-01", note: "" });
+    state = saveRecord(state, "deposit", { id: "d3", contractId: "c1", amount: 200, date: "2026-01-31", kind: "advance", status: "applied", settledDate: "2026-03-01", note: "" });
+    const liability = getTrialBalance(state).find((row) => row.code === "2200")!;
+    expect(liability.balance).toBe(-1000);
+    expect(buildJournal(state).find((entry) => entry.id === "deposit-d2-returned")?.date).toBe("2026-05-01");
+    expect(buildJournal(state).every((entry) => isBalanced(entry.lines))).toBe(true);
+    expect(getMetrics(state, "2026-03-01", "2026-03-31", "all", "2026-03-01").income).toBe(200);
+    expect(() => saveRecord(state, "deposit", { id: "d4", contractId: "c1", amount: 1, date: "2026-02-01", kind: "security", status: "returned", settledDate: "2026-01-01", note: "" })).toThrow("بعد تاريخ استلام");
+  });
+
+  it("orders alerts red first while keeping each tone in insertion order", () => {
+    const state: EstateState = {
+      ...baseState(),
+      invoices: [
+        { id: "i1", propertyId: "p1", supplierId: "", number: "A", issueDate: "2026-02-10", dueDate: "2026-02-20", amount: 1, description: "x", paymentDate: "2026-02-20", paymentMethod: "bank", status: "unpaid" },
+        { id: "i2", propertyId: "p1", supplierId: "", number: "B", issueDate: "2026-02-10", dueDate: "2026-02-20", amount: 1, description: "x", paymentDate: "2026-02-20", paymentMethod: "bank", status: "overdue" },
+        { id: "i3", propertyId: "p1", supplierId: "", number: "C", issueDate: "2026-02-10", dueDate: "2026-02-20", amount: 1, description: "x", paymentDate: "2026-02-20", paymentMethod: "bank", status: "overdue" },
+      ],
+    };
+    expect(getEstateAlerts(state, "2026-03-01").map((row) => row.id)).toEqual(["invoice-i2", "invoice-i3", "invoice-i1"]);
   });
 });

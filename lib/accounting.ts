@@ -1,5 +1,7 @@
 import type { EstateState, Expense, Payment } from "./estate";
 
+const cashAccount = (method: Payment["method"]) => (method === "cash" ? "1100" : "1110");
+
 export type AccountType = "asset" | "liability" | "equity" | "income" | "expense";
 export type Account = { code: string; name: string; type: AccountType };
 export type JournalLine = {
@@ -12,7 +14,7 @@ export type JournalEntry = {
   id: string;
   date: string;
   description: string;
-  source: "payment" | "expense";
+  source: "payment" | "expense" | "deposit";
   lines: JournalLine[];
 };
 
@@ -21,6 +23,7 @@ export const CHART_OF_ACCOUNTS: Account[] = [
   { code: "1110", name: "البنك والتحويلات", type: "asset" },
   { code: "1200", name: "ذمم المستأجرين", type: "asset" },
   { code: "2100", name: "التزامات أخرى", type: "liability" },
+  { code: "2200", name: "تأمينات المستأجرين", type: "liability" },
   { code: "3100", name: "حقوق الملكية", type: "equity" },
   { code: "4100", name: "إيراد الإيجارات", type: "income" },
   { code: "5100", name: "مصروف الصيانة", type: "expense" },
@@ -37,7 +40,7 @@ const expenseAccounts: Record<Expense["category"], string> = {
 };
 
 export function accountForPayment(payment: Payment): string {
-  return payment.method === "cash" ? "1100" : "1110";
+  return cashAccount(payment.method);
 }
 
 export function buildJournal(state: EstateState): JournalEntry[] {
@@ -58,18 +61,20 @@ export function buildJournal(state: EstateState): JournalEntry[] {
     source: "expense" as const,
     lines: [
       { accountCode: expenseAccounts[expense.category], debit: expense.amount, credit: 0, memo: expense.description },
-      { accountCode: "1100", debit: 0, credit: expense.amount, memo: "سداد مصروف" },
+      { accountCode: cashAccount(expense.method ?? "cash"), debit: 0, credit: expense.amount, memo: "سداد مصروف" },
     ],
   }));
+  const maintenanceInvoices = new Set(state.maintenances.map((item) => item.invoiceId).filter(Boolean));
   const invoiceEntries = state.invoices.flatMap((invoice) => {
     if (invoice.status === "draft") return [];
+    const expenseAccount = maintenanceInvoices.has(invoice.id) ? "5100" : "5900";
     const payable = {
       id: `invoice-${invoice.id}-approval`,
       date: invoice.issueDate,
       description: `اعتماد فاتورة ${invoice.number}`,
       source: "expense" as const,
       lines: [
-        { accountCode: "5900", debit: invoice.amount, credit: 0, memo: invoice.description },
+        { accountCode: expenseAccount, debit: invoice.amount, credit: 0, memo: invoice.description },
         { accountCode: "2100", debit: 0, credit: invoice.amount, memo: "التزام للمورد" },
       ],
     };
@@ -83,12 +88,38 @@ export function buildJournal(state: EstateState): JournalEntry[] {
         source: "expense" as const,
         lines: [
           { accountCode: "2100", debit: invoice.amount, credit: 0, memo: "إقفال الالتزام" },
-          { accountCode: invoice.paymentMethod === "cash" ? "1100" : "1110", debit: 0, credit: invoice.amount, memo: "سداد للمورد" },
+          { accountCode: cashAccount(invoice.paymentMethod), debit: 0, credit: invoice.amount, memo: "سداد للمورد" },
         ],
       },
     ];
   });
-  return [...paymentEntries, ...expenseEntries, ...invoiceEntries].sort((a, b) => b.date.localeCompare(a.date));
+  const depositEntries = state.deposits.flatMap((deposit) => {
+    const received: JournalEntry = {
+      id: `deposit-${deposit.id}-receipt`,
+      date: deposit.date,
+      description: "استلام تأمين من مستأجر",
+      source: "deposit",
+      lines: [
+        { accountCode: "1110", debit: deposit.amount, credit: 0, memo: "استلام التأمين" },
+        { accountCode: "2200", debit: 0, credit: deposit.amount, memo: "التزام برد التأمين" },
+      ],
+    };
+    if (deposit.status === "held") return [received];
+    const settled: JournalEntry = {
+      id: `deposit-${deposit.id}-${deposit.status}`,
+      date: deposit.settledDate ?? deposit.date,
+      description: deposit.status === "returned" ? "إعادة تأمين للمستأجر" : "تطبيق التأمين على الإيجار",
+      source: "deposit",
+      lines: [
+        { accountCode: "2200", debit: deposit.amount, credit: 0, memo: "إقفال التزام التأمين" },
+        deposit.status === "returned"
+          ? { accountCode: "1110", debit: 0, credit: deposit.amount, memo: "رد التأمين" }
+          : { accountCode: "4100", debit: 0, credit: deposit.amount, memo: "إيراد إيجار من التأمين" },
+      ],
+    };
+    return [received, settled];
+  });
+  return [...paymentEntries, ...expenseEntries, ...invoiceEntries, ...depositEntries].sort((a, b) => b.date.localeCompare(a.date));
 }
 
 export function isBalanced(lines: JournalLine[]): boolean {
