@@ -10,6 +10,7 @@ import {
   today,
   type Contract,
   type EntityKind,
+  RIYAL,
 } from "@/lib/estate";
 import FormModal from "@/components/estate/forms";
 import {
@@ -134,8 +135,7 @@ export default function ContractsScreen() {
                 قيمة دفعة الإيجار
               </T>
               <T bold style={{ color: C.white, fontSize: 32, lineHeight: 52 }}>
-                {formatMoney(contract.rent)}
-                <T style={{ fontSize: 12, color: C.mint }}> ر.س</T>
+                {formatMoney(contract.rent)} {RIYAL}
               </T>
             </View>
             <View
@@ -187,9 +187,8 @@ export default function ContractsScreen() {
             <Card key={item.label} style={{ flex: 1, padding: 11 }}>
               <T style={{ color: C.muted, fontSize: 9 }}>{item.label}</T>
               <T bold style={{ color: item.color, fontSize: 16, marginTop: 5 }}>
-                {formatMoney(item.amount)}
+                {formatMoney(item.amount)} {RIYAL}
               </T>
-              <T style={{ fontSize: 8, color: C.muted, lineHeight: 16 }}>ر.س</T>
             </Card>
           ))}
         </View>
@@ -205,10 +204,10 @@ export default function ContractsScreen() {
               <Ionicons name="time-outline" size={24} color={C.amber} />
               <View style={{ flex: 1 }}>
                 <T bold style={{ color: C.amber, fontSize: 13 }}>
-                  مستحق الآن: {formatMoney(balance.due)} ر.س
+                  مستحق الآن: {formatMoney(balance.due)} {RIYAL}
                 </T>
                 <T style={{ color: C.amber, fontSize: 10 }}>
-                  منها {formatMoney(balance.overdue)} ر.س متأخر عن موعده
+                  منها {formatMoney(balance.overdue)} {RIYAL} متأخر عن موعده
                 </T>
               </View>
             </View>
@@ -274,7 +273,7 @@ export default function ContractsScreen() {
                     {formatDate(installment.date)}
                   </T>
                   <T style={{ fontSize: 9, color: C.muted, lineHeight: 18 }}>
-                    {formatMoney(installment.amount)} ر.س
+                    {formatMoney(installment.amount)} {RIYAL}
                     {installment.paid > 0 && !paid
                       ? ` · مسدد ${formatMoney(installment.paid)}`
                       : ""}
@@ -357,7 +356,7 @@ export default function ContractsScreen() {
                 />
                 <View style={{ flex: 1 }}>
                   <T bold style={{ fontSize: 12 }}>
-                    {formatMoney(payment.amount)} ر.س
+                    {formatMoney(payment.amount)} {RIYAL}
                   </T>
                   <T style={{ color: C.muted, fontSize: 10 }}>
                     {formatDate(payment.date)} · {methods[payment.method]}
@@ -581,8 +580,7 @@ export default function ContractsScreen() {
                       دفعة الإيجار · {periods[c.frequency]}
                     </T>
                     <T bold style={{ fontSize: 16 }}>
-                      {formatMoney(c.rent)}
-                      <T style={s.small}> ر.س</T>
+                      {formatMoney(c.rent)} {RIYAL}
                     </T>
                   </View>
                   <View>
@@ -597,7 +595,7 @@ export default function ContractsScreen() {
                       }}
                     >
                       {balance.due > 0
-                        ? `${formatMoney(balance.due)} ر.س`
+                        ? `${formatMoney(balance.due)} ${RIYAL}`
                         : formatDate(c.endDate)}
                     </T>
                   </View>
@@ -610,7 +608,7 @@ export default function ContractsScreen() {
                 >
                   <T style={{ color: C.muted, fontSize: 9 }}>
                     مسدد {formatMoney(balance.paid)} من{" "}
-                    {formatMoney(balance.total)} ر.س
+                    {formatMoney(balance.total)} {RIYAL}
                   </T>
                   <Ionicons name="chevron-back" color={C.muted} size={14} />
                 </View>

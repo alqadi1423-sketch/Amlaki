@@ -9,6 +9,7 @@ import {
   getMetrics,
   today,
   type EntityKind,
+  RIYAL,
 } from "@/lib/estate";
 import FormModal from "@/components/estate/forms";
 import {
@@ -118,8 +119,7 @@ export default function PropertiesScreen() {
                 صافي الدخل هذا الشهر
               </T>
               <T bold style={{ fontSize: 29, lineHeight: 47, color: C.white }}>
-                {formatMoney(metrics.net)}
-                <T style={{ fontSize: 12, color: C.mint }}> ر.س</T>
+                {formatMoney(metrics.net)} {RIYAL}
               </T>
             </View>
             <Ionicons name="business-outline" size={39} color={C.mint} />
@@ -144,15 +144,13 @@ export default function PropertiesScreen() {
           <Card style={{ flex: 1, padding: 14 }}>
             <T style={s.small}>إيرادات الشهر</T>
             <T bold style={{ color: C.teal, fontSize: 18, marginTop: 5 }}>
-              {formatMoney(metrics.income)}
-              <T style={s.small}> ر.س</T>
+              {formatMoney(metrics.income)} {RIYAL}
             </T>
           </Card>
           <Card style={{ flex: 1, padding: 14 }}>
             <T style={s.small}>مستحق حتى اليوم</T>
             <T bold style={{ color: C.amber, fontSize: 18, marginTop: 5 }}>
-              {formatMoney(metrics.due)}
-              <T style={s.small}> ر.س</T>
+              {formatMoney(metrics.due)} {RIYAL}
             </T>
           </Card>
         </View>
@@ -431,8 +429,7 @@ export default function PropertiesScreen() {
                   <View>
                     <T style={s.small}>دخل الشهر المحصّل</T>
                     <T bold style={{ fontSize: 15, color: C.teal }}>
-                      {formatMoney(metrics.income)}
-                      <T style={s.small}> ر.س</T>
+                      {formatMoney(metrics.income)} {RIYAL}
                     </T>
                   </View>
                 </View>

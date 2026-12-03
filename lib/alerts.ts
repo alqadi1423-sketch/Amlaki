@@ -4,6 +4,7 @@ import {
   getContractBalance,
   today,
   type EstateState,
+  RIYAL,
 } from "./estate";
 
 export type AlertRow = {
@@ -31,7 +32,7 @@ export function getEstateAlerts(state: EstateState, asOf = today()): AlertRow[] 
       rows.push({
         id: `overdue-${contract.id}`,
         title: `متأخرات ${tenant}`,
-        detail: `${formatMoney(balance.overdue)} ر.س · حتى ${formatDate(asOf)}`,
+        detail: `${formatMoney(balance.overdue)} ${RIYAL} · حتى ${formatDate(asOf)}`,
         tone: "red",
         icon: "alert-circle-outline",
         route: `/(tabs)/contracts?contract=${contract.id}`,
@@ -56,7 +57,7 @@ export function getEstateAlerts(state: EstateState, asOf = today()): AlertRow[] 
     rows.push({
       id: `invoice-${invoice.id}`,
       title: `فاتورة غير مسددة ${invoice.number}`,
-      detail: `${formatMoney(invoice.amount)} ر.س · تستحق ${formatDate(invoice.dueDate)}`,
+      detail: `${formatMoney(invoice.amount)} ${RIYAL} · تستحق ${formatDate(invoice.dueDate)}`,
       tone: invoice.status === "overdue" ? "red" : "amber",
       icon: "document-text-outline",
       route: "/(tabs)/operations",

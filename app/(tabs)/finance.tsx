@@ -19,6 +19,7 @@ import {
   type EntityKind,
   type Expense,
   type Payment,
+  RIYAL,
 } from "@/lib/estate";
 import { useEstate } from "@/lib/estate-context";
 import FormModal from "@/components/estate/forms";
@@ -113,7 +114,7 @@ function Amount({ value, color = C.text, large = false }: {
       accessibilityLabel={`${formatMoney(value)} ريال سعودي`}
       style={[styles.amount, large && styles.largeAmount, { color }]}
     >
-      {formatMoney(value)} <T style={[styles.currency, { color }]}>ر.س</T>
+      {formatMoney(value)} {RIYAL}
     </T>
   );
 }
@@ -198,7 +199,7 @@ function MonthlyChart({ series, propertyName }: { series: MonthlySeries; propert
       <View style={[styles.row, styles.legend]}>
         <View style={styles.legendItem}><View style={[styles.legendDot, { backgroundColor: C.mint }]} /><T style={styles.small}>الإيرادات</T></View>
         <View style={styles.legendItem}><View style={[styles.legendDot, { backgroundColor: TERRACOTTA }]} /><T style={styles.small}>المصروفات</T></View>
-        <T style={[styles.small, styles.legendUnit]}>ر.س</T>
+        <T style={[styles.small, styles.legendUnit]}>{RIYAL}</T>
       </View>
       {hasActivity ? (
         <View accessible accessibilityRole="image" accessibilityLabel={`مخطط شهري للعقار: ${propertyName}. ${chartDescription}`}>
@@ -405,12 +406,12 @@ export default function FinanceScreen() {
             <Ionicons name="filter-outline" size={19} color={C.muted} />
           </View>
           <View style={[styles.row, styles.propertyBreakdown]}>
-            <View style={styles.breakdownCell}><T style={styles.small}>الإيرادات</T><T bold style={styles.breakdownIncome}>{formatMoney(item.income)} ر.س</T></View>
-            <View style={styles.breakdownCell}><T style={styles.small}>المصروفات</T><T bold style={styles.breakdownExpense}>{formatMoney(item.expenses)} ر.س</T></View>
+            <View style={styles.breakdownCell}><T style={styles.small}>الإيرادات</T><T bold style={styles.breakdownIncome}>{formatMoney(item.income)} {RIYAL}</T></View>
+            <View style={styles.breakdownCell}><T style={styles.small}>المصروفات</T><T bold style={styles.breakdownExpense}>{formatMoney(item.expenses)} {RIYAL}</T></View>
           </View>
           <View style={[styles.row, styles.propertyNet]}>
             <T style={styles.small}>الصافي</T>
-            <T bold style={[styles.propertyNetAmount, { color: item.net < 0 ? C.red : C.teal }]}>{formatMoney(item.net)} ر.س</T>
+            <T bold style={[styles.propertyNetAmount, { color: item.net < 0 ? C.red : C.teal }]}>{formatMoney(item.net)} {RIYAL}</T>
           </View>
         </Pressable>
       )) : (
@@ -612,7 +613,6 @@ const styles = StyleSheet.create({
   cashNote: { fontSize: 10, lineHeight: 19, color: C.muted },
   amount: { fontSize: 23, lineHeight: 37, textAlign: "right", writingDirection: "rtl" },
   largeAmount: { fontSize: 34, lineHeight: 54 },
-  currency: { fontSize: 11, lineHeight: 22 },
   netCard: { backgroundColor: C.teal, borderRadius: 22, padding: 20 },
   netLabel: { fontSize: 12, color: "#DDECE0" },
   netIcon: { width: 52, height: 52, borderRadius: 18, backgroundColor: "#29524B", justifyContent: "center", alignItems: "center" },
