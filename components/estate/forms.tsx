@@ -70,6 +70,7 @@ const NAMES: Record<
   maintenance: { title: "طلب صيانة", save: "طلب الصيانة", icon: "construct-outline" },
   invoice: { title: "فاتورة", save: "الفاتورة", icon: "receipt-outline" },
   deposit: { title: "تأمين", save: "التأمين", icon: "shield-checkmark-outline" },
+  insurance: { title: "وثيقة تأمين", save: "وثيقة التأمين", icon: "shield-checkmark-outline" },
 };
 
 const STATIC_OPTIONS: Record<string, Option[]> = {
@@ -352,6 +353,15 @@ const FIELDS: Record<EntityKind, FieldDefinition[]> = {
     { key: "status", label: "الحالة", required: true, select: "depositStatus" },
     { key: "note", label: "ملاحظة", multiline: true },
   ],
+  insurance: [
+    { key: "propertyId", label: "العقار", required: true, select: "properties" },
+    { key: "provider", label: "شركة التأمين", required: true, placeholder: "مثال: شركة التعاونية" },
+    { key: "policyNumber", label: "رقم الوثيقة", required: true, ltr: true },
+    { key: "issueDate", label: "تاريخ الإصدار", required: true, date: true, ltr: true, helper: DATE_HELPER },
+    { key: "expiryDate", label: "تاريخ الانتهاء", required: true, date: true, ltr: true, helper: DATE_HELPER },
+    { key: "amount", label: "قيمة الوثيقة (ر.س)", required: true, numeric: true, ltr: true, keyboard: "decimal-pad" },
+    { key: "notes", label: "ملاحظات الوثيقة", multiline: true },
+  ],
 };
 
 const EMPTY_MESSAGES: Record<string, string> = {
@@ -409,6 +419,7 @@ function initialValues(
     maintenance: { date: today(), amount: "0", priority: "medium", status: "open" },
     invoice: { issueDate: today(), dueDate: today(), paymentDate: today(), paymentMethod: "bank", status: "unpaid" },
     deposit: { date: today(), kind: "security", status: "held" },
+    insurance: { issueDate: today(), expiryDate: today(), amount: "" },
   }[kind];
   for (const field of FIELDS[kind]) {
     const value =

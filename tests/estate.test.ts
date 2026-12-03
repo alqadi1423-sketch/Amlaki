@@ -79,6 +79,23 @@ describe("مركز التشغيل", () => {
     expect(alerts.map((item) => item.id)).toEqual(["maintenance-m1", "maintenance-m2"]);
   });
 
+  it("يتحقق من وثيقة التأمين وينبه قبل انتهائها وبعده", () => {
+    const source = {
+      ...emptyState(),
+      properties: [{ id: "p1", name: "النخيل", city: "الرياض", district: "النخيل", type: "residential" as const }],
+    };
+    const state = saveRecord(source, "insurance", {
+      propertyId: "p1", provider: "شركة التعاونية", policyNumber: "POL-1",
+      issueDate: "2026-01-01", expiryDate: "2026-12-20", amount: 1200, notes: "",
+    });
+    expect(getEstateAlerts(state, "2026-11-25").find((item) => item.id === "insurance-" + state.insurances[0].id)?.tone).toBe("amber");
+    expect(getEstateAlerts(state, "2026-12-21").find((item) => item.id === "insurance-" + state.insurances[0].id)?.tone).toBe("red");
+    expect(() => saveRecord(source, "insurance", {
+      propertyId: "p1", provider: "شركة", policyNumber: "POL-2",
+      issueDate: "2026-12-20", expiryDate: "2026-12-19", amount: 100, notes: "",
+    })).toThrow(/انتهاء وثيقة/);
+  });
+
   it("يحفظ سجل اعتماد الفاتورة مع التاريخ والهوية ويقبل الفواتير القديمة", () => {
     const source = {
       ...emptyState(),

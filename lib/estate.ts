@@ -57,6 +57,10 @@ export type Deposit = {
   id: string; contractId: string; amount: number; date: string;
   kind: "security" | "advance"; status: "held" | "returned" | "applied"; note: string;
 };
+export type InsuranceDocument = {
+  id: string; propertyId: string; provider: string; policyNumber: string;
+  issueDate: string; expiryDate: string; amount: number; notes: string;
+};
 export type Activity = {
   id: string;
   at: string;
@@ -76,6 +80,7 @@ export type EstateState = {
   maintenances: Maintenance[];
   invoices: Invoice[];
   deposits: Deposit[];
+  insurances: InsuranceDocument[];
   activities: Activity[];
   isDemo: boolean;
 };
@@ -89,8 +94,9 @@ export type EntityKind =
   | "supplier"
   | "maintenance"
   | "invoice"
-  | "deposit";
-export type OperationsKind = "supplier" | "maintenance" | "invoice" | "deposit";
+  | "deposit"
+  | "insurance";
+export type OperationsKind = "supplier" | "maintenance" | "invoice" | "deposit" | "insurance";
 export type AnyEntityKind = EntityKind;
 export type EstateRecord =
   | Property
@@ -99,7 +105,7 @@ export type EstateRecord =
   | Contract
   | Payment
   | Expense;
-export type OperationsRecord = Supplier | Maintenance | Invoice | Deposit;
+export type OperationsRecord = Supplier | Maintenance | Invoice | Deposit | InsuranceDocument;
 export type Installment = {
   date: string;
   amount: number;
@@ -144,6 +150,7 @@ const COLLECTIONS = {
   maintenance: "maintenances",
   invoice: "invoices",
   deposit: "deposits",
+  insurance: "insurances",
 } as const;
 const cents = (amount: number) => Math.round(amount * 100);
 const money = (amountInCents: number) => amountInCents / 100;
@@ -225,6 +232,7 @@ export function emptyState(): EstateState {
     maintenances: [],
     invoices: [],
     deposits: [],
+    insurances: [],
     activities: [],
     isDemo: false,
   };
@@ -817,6 +825,23 @@ export function saveRecord(
         note: text(record.note, "ملاحظة التأمين", 2000, true),
       };
       break;
+    case "insurance": {
+      const issueDate = requireDate(record.issueDate, "تاريخ إصدار الوثيقة");
+      const expiryDate = requireDate(record.expiryDate, "تاريخ انتهاء الوثيقة");
+      if (expiryDate < issueDate)
+        throw new Error("يجب أن يكون انتهاء وثيقة التأمين بعد إصدارها أو في اليوم نفسه.");
+      normalized = {
+        id,
+        propertyId: reference(record.propertyId, state.properties, "العقار"),
+        provider: text(record.provider, "شركة التأمين"),
+        policyNumber: text(record.policyNumber, "رقم الوثيقة"),
+        issueDate,
+        expiryDate,
+        amount: positiveAmount(record.amount, "قيمة الوثيقة"),
+        notes: text(record.notes, "ملاحظات الوثيقة", 2000, true),
+      };
+      break;
+    }
   }
   const key = COLLECTIONS[kind];
   const records = state[key] as Array<{ id: string }>;
@@ -847,9 +872,10 @@ export function parseEstateState(value: unknown): EstateState {
     "maintenance",
     "invoice",
     "deposit",
+    "insurance",
   ] as const) {
     const rawRecords = raw[COLLECTIONS[kind]];
-    const legacyOptional = ["supplier", "maintenance", "invoice", "deposit"].includes(kind);
+    const legacyOptional = ["supplier", "maintenance", "invoice", "deposit", "insurance"].includes(kind);
     const records = rawRecords === undefined && legacyOptional ? [] : rawRecords;
     if (!Array.isArray(records))
       throw new Error("إحدى قوائم البيانات المحفوظة مفقودة أو غير صالحة.");

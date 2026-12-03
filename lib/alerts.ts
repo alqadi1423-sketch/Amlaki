@@ -15,7 +15,8 @@ export type AlertRow = {
     | "alert-circle-outline"
     | "time-outline"
     | "document-text-outline"
-    | "construct-outline";
+    | "construct-outline"
+    | "shield-checkmark-outline";
   route: string;
 };
 
@@ -75,6 +76,25 @@ export function getEstateAlerts(state: EstateState, asOf = today()): AlertRow[] 
       icon: "construct-outline",
       route: "/(tabs)/operations",
     });
+  }
+  for (const insurance of state.insurances) {
+    const property =
+      state.properties.find((item) => item.id === insurance.propertyId)?.name ??
+      "عقار";
+    const days = Math.ceil(
+      (new Date(`${insurance.expiryDate}T12:00:00Z`).getTime() -
+        new Date(`${asOf}T12:00:00Z`).getTime()) /
+        86400000,
+    );
+    if (days < 0 || days <= 30)
+      rows.push({
+        id: `insurance-${insurance.id}`,
+        title: days < 0 ? `وثيقة تأمين منتهية: ${insurance.policyNumber}` : `وثيقة تأمين تقترب من الانتهاء: ${insurance.policyNumber}`,
+        detail: `${property} · تنتهي في ${formatDate(insurance.expiryDate)}${days < 0 ? "" : ` · خلال ${days} يومًا`}`,
+        tone: days < 0 ? "red" : "amber",
+        icon: "shield-checkmark-outline",
+        route: "/(tabs)/operations",
+      });
   }
   return rows.sort((a, b) =>
     a.tone === "red" ? -1 : b.tone === "red" ? 1 : 0,
