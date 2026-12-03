@@ -96,7 +96,7 @@ export function getEstateAlerts(state: EstateState, asOf = today()): AlertRow[] 
         route: "/(tabs)/operations",
       });
   }
-  return rows.sort((a, b) =>
-    a.tone === "red" ? -1 : b.tone === "red" ? 1 : 0,
-  );
+  // Stable sort: urgent (red) first, then amber, keeping insertion order within each tone.
+  const rank = { red: 0, amber: 1, green: 2 } as const;
+  return rows.sort((a, b) => rank[a.tone] - rank[b.tone]);
 }
