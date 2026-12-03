@@ -55,6 +55,14 @@ export type Deposit = {
   id: string; contractId: string; amount: number; date: string;
   kind: "security" | "advance"; status: "held" | "returned" | "applied"; note: string;
 };
+export type Activity = {
+  id: string;
+  at: string;
+  action: "create" | "update" | "reset" | "restore";
+  entity: string;
+  entityId: string;
+  summary: string;
+};
 export type EstateState = {
   properties: Property[];
   units: Unit[];
@@ -66,6 +74,7 @@ export type EstateState = {
   maintenances: Maintenance[];
   invoices: Invoice[];
   deposits: Deposit[];
+  activities: Activity[];
   isDemo: boolean;
 };
 export type EntityKind =
@@ -214,6 +223,7 @@ export function emptyState(): EstateState {
     maintenances: [],
     invoices: [],
     deposits: [],
+    activities: [],
     isDemo: false,
   };
 }
@@ -845,5 +855,16 @@ export function parseEstateState(value: unknown): EstateState {
       state = saveRecord(state, kind, record as Record<string, unknown>);
     }
   }
+  const rawActivities = raw.activities;
+  if (rawActivities !== undefined && !Array.isArray(rawActivities))
+    throw new Error("سجل العمليات المحفوظ غير صالح.");
+  state.activities = (rawActivities ?? []).map((item) => {
+    if (!item || typeof item !== "object" || Array.isArray(item))
+      throw new Error("أحد عناصر سجل العمليات غير صالح.");
+    const activity = item as Record<string, unknown>;
+    if (typeof activity.id !== "string" || typeof activity.at !== "string" || typeof activity.action !== "string" || typeof activity.entity !== "string" || typeof activity.entityId !== "string" || typeof activity.summary !== "string")
+      throw new Error("بيانات سجل العمليات ناقصة.");
+    return activity as unknown as Activity;
+  });
   return state;
 }

@@ -744,7 +744,12 @@ describe("local persistence store used by EstateProvider", () => {
     const current = store.getSnapshot().state;
     const replacement = emptyState();
     await store.restore(replacement);
-    expect(store.getSnapshot().state).toEqual(replacement);
+    expect(store.getSnapshot().state).toMatchObject({
+      ...replacement,
+      activities: expect.arrayContaining([
+        expect.objectContaining({ action: "restore", entity: "backup" }),
+      ]),
+    });
     const safety = JSON.parse(
       storage.setItem.mock.calls.find(([key]) => key === ESTATE_PRE_RESTORE_BACKUP_KEY)![1],
     );
@@ -915,8 +920,13 @@ describe("local persistence store used by EstateProvider", () => {
     expect(storage.setItem).toHaveBeenCalledTimes(1);
     expect(read()).toBe("{broken-json");
     await store.reset("empty");
-    expect(store.getSnapshot()).toEqual({
-      state: emptyState(),
+    expect(store.getSnapshot()).toMatchObject({
+      state: expect.objectContaining({
+        ...emptyState(),
+        activities: expect.arrayContaining([
+          expect.objectContaining({ action: "reset", entity: "workspace" }),
+        ]),
+      }),
       ready: true,
       error: null,
     });

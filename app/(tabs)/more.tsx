@@ -393,6 +393,22 @@ export default function MoreScreen() {
               onPress={() => router.push("/(tabs)/operations")}
             />
           </View>
+          <View style={{ marginTop: 9 }}>
+            <Button
+              label="عرض التنبيهات"
+              secondary
+              icon="notifications-outline"
+              onPress={() => router.push("/(tabs)/alerts")}
+            />
+          </View>
+          <View style={{ marginTop: 9 }}>
+            <Button
+              label="عرض سجل العمليات"
+              secondary
+              icon="list-outline"
+              onPress={() => router.push("/(tabs)/activity")}
+            />
+          </View>
           <Section title="بيانات مساحة العمل" />
           <Card>
             <View style={[s.row, { alignItems: "flex-start" }]}>

@@ -14,6 +14,7 @@ import {
   type EntityKind,
   type EstateState,
 } from "./estate";
+import type { Activity } from "./estate";
 import { createBackup } from "./accounting";
 
 /** Prototype only: unencrypted on-device storage; no backend sync or authentication. */
@@ -154,14 +155,32 @@ export function createEstateStore(storage: LocalEstateStorage = AsyncStorage) {
         throw new Error(
           "لا يمكن الحفظ لأن البيانات المحلية لم تُحمّل بصورة سليمة. أعد فتح التطبيق أو أعد التهيئة أولاً لاستبدالها.",
         );
-      await persist(saveRecord(snapshot.state, kind, input));
+      const next = saveRecord(snapshot.state, kind, input);
+      const activity: Activity = {
+        id: `activity-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`,
+        at: new Date().toISOString(),
+        action: input.id === undefined ? "create" : "update",
+        entity: kind,
+        entityId: typeof input.id === "string" ? input.id : "new",
+        summary: input.id === undefined ? `إضافة ${kind}` : `تعديل ${kind}`,
+      };
+      await persist({ ...next, activities: [...next.activities, activity] });
     });
   };
   const reset = (mode: "empty" | "demo"): Promise<void> =>
     enqueue(async () => {
       if (mode !== "empty" && mode !== "demo")
         throw new Error("اختر إعادة التهيئة ببيانات فارغة أو بيانات تجريبية.");
-      await persist(mode === "demo" ? createDemoState() : emptyState());
+      const next = mode === "demo" ? createDemoState() : emptyState();
+      next.activities = [{
+        id: `activity-${Date.now().toString(36)}`,
+        at: new Date().toISOString(),
+        action: "reset",
+        entity: "workspace",
+        entityId: mode,
+        summary: mode === "demo" ? "إعادة تحميل البيانات التجريبية" : "بدء مساحة عمل فارغة",
+      }];
+      await persist(next);
       blocked = false;
     });
   const restore = (next: EstateState): Promise<void> =>
@@ -176,7 +195,15 @@ export function createEstateStore(storage: LocalEstateStorage = AsyncStorage) {
           ESTATE_PRE_RESTORE_BACKUP_KEY,
           JSON.stringify(createBackup(snapshot.state)),
         );
-        await persist(validated);
+        const activity: Activity = {
+          id: `activity-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`,
+          at: new Date().toISOString(),
+          action: "restore",
+          entity: "backup",
+          entityId: "restore",
+          summary: "استعادة نسخة احتياطية بعد التحقق",
+        };
+        await persist({ ...validated, activities: [...validated.activities, activity] });
       } catch (cause) {
         throw cause instanceof Error
           ? cause

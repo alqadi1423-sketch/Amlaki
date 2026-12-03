@@ -100,6 +100,8 @@ export default function TabLayout() {
       />
       <Tabs.Screen name="ledger" options={{ href: null }} />
       <Tabs.Screen name="operations" options={{ href: null }} />
+      <Tabs.Screen name="alerts" options={{ href: null }} />
+      <Tabs.Screen name="activity" options={{ href: null }} />
       <Tabs.Screen
         name="more"
         options={{
