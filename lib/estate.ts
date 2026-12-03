@@ -207,6 +207,14 @@ function addMonths(date: string, offset: number): string {
   );
 }
 
+/**
+ * Saudi riyal sign (Unicode U+20C1). The bundled Cairo fonts carry the
+ * official SAMA glyph for it (see scripts/add-riyal-glyph.py). Write it
+ * after the number with a space, e.g. `${formatMoney(x)} ${RIYAL}`, so it
+ * shows to the left of the numeral as SAMA's usage rules require.
+ */
+export const RIYAL = "\u20C1";
+
 export function formatMoney(value: number): string {
   return new Intl.NumberFormat("en-US", { maximumFractionDigits: 2 }).format(
     value,

@@ -22,7 +22,7 @@ import { Input } from "@/components/ui/input";
 import { Text as UIText } from "@/components/ui/text";
 import { Textarea } from "@/components/ui/textarea";
 import { useEstate } from "@/lib/estate-context";
-import { getContractBalance, today, type EntityKind } from "@/lib/estate";
+import { RIYAL, getContractBalance, today, type EntityKind } from "@/lib/estate";
 
 export interface FormModalProps {
   visible: boolean;
@@ -230,7 +230,7 @@ const FIELDS: Record<EntityKind, FieldDefinition[]> = {
     },
     {
       key: "rent",
-      label: "الإيجار لكل دفعة (ر.س)",
+      label: `الإيجار لكل دفعة (${RIYAL})`,
       required: true,
       numeric: true,
       ltr: true,
@@ -259,7 +259,7 @@ const FIELDS: Record<EntityKind, FieldDefinition[]> = {
     },
     {
       key: "amount",
-      label: "مبلغ الدفعة (ر.س)",
+      label: `مبلغ الدفعة (${RIYAL})`,
       required: true,
       numeric: true,
       ltr: true,
@@ -291,7 +291,7 @@ const FIELDS: Record<EntityKind, FieldDefinition[]> = {
     },
     {
       key: "amount",
-      label: "مبلغ المصروف (ر.س)",
+      label: `مبلغ المصروف (${RIYAL})`,
       required: true,
       numeric: true,
       ltr: true,
@@ -336,7 +336,7 @@ const FIELDS: Record<EntityKind, FieldDefinition[]> = {
     { key: "title", label: "عنوان الطلب", required: true, placeholder: "مثال: إصلاح تسرب المياه" },
     { key: "description", label: "وصف العطل", required: true, multiline: true },
     { key: "date", label: "تاريخ الطلب", required: true, date: true, ltr: true, helper: DATE_HELPER },
-    { key: "amount", label: "التكلفة التقديرية (ر.س)", numeric: true, ltr: true, keyboard: "decimal-pad" },
+    { key: "amount", label: `التكلفة التقديرية (${RIYAL})`, numeric: true, ltr: true, keyboard: "decimal-pad" },
     { key: "priority", label: "الأولوية", required: true, select: "priority" },
     { key: "status", label: "الحالة", required: true, select: "maintenanceStatus" },
   ],
@@ -346,7 +346,7 @@ const FIELDS: Record<EntityKind, FieldDefinition[]> = {
     { key: "number", label: "رقم الفاتورة", required: true, ltr: true },
     { key: "issueDate", label: "تاريخ الفاتورة", required: true, date: true, ltr: true },
     { key: "dueDate", label: "تاريخ الاستحقاق", required: true, date: true, ltr: true },
-    { key: "amount", label: "مبلغ الفاتورة (ر.س)", required: true, numeric: true, ltr: true, keyboard: "decimal-pad" },
+    { key: "amount", label: `مبلغ الفاتورة (${RIYAL})`, required: true, numeric: true, ltr: true, keyboard: "decimal-pad" },
     { key: "description", label: "وصف الفاتورة", required: true, multiline: true },
     { key: "paymentDate", label: "تاريخ السداد", date: true, ltr: true },
     { key: "paymentMethod", label: "طريقة السداد", select: "method" },
@@ -354,7 +354,7 @@ const FIELDS: Record<EntityKind, FieldDefinition[]> = {
   ],
   deposit: [
     { key: "contractId", label: "عقد الإيجار", required: true, select: "contracts" },
-    { key: "amount", label: "المبلغ (ر.س)", required: true, numeric: true, ltr: true, keyboard: "decimal-pad" },
+    { key: "amount", label: `المبلغ (${RIYAL})`, required: true, numeric: true, ltr: true, keyboard: "decimal-pad" },
     { key: "date", label: "التاريخ", required: true, date: true, ltr: true },
     { key: "kind", label: "النوع", required: true, select: "depositKind" },
     { key: "status", label: "الحالة", required: true, select: "depositStatus" },
@@ -367,7 +367,7 @@ const FIELDS: Record<EntityKind, FieldDefinition[]> = {
     { key: "policyNumber", label: "رقم الوثيقة", required: true, ltr: true },
     { key: "issueDate", label: "تاريخ الإصدار", required: true, date: true, ltr: true, helper: DATE_HELPER },
     { key: "expiryDate", label: "تاريخ الانتهاء", required: true, date: true, ltr: true, helper: DATE_HELPER },
-    { key: "amount", label: "قيمة الوثيقة (ر.س)", required: true, numeric: true, ltr: true, keyboard: "decimal-pad" },
+    { key: "amount", label: `قيمة الوثيقة (${RIYAL})`, required: true, numeric: true, ltr: true, keyboard: "decimal-pad" },
     { key: "notes", label: "ملاحظات الوثيقة", multiline: true },
   ],
 };
@@ -440,7 +440,7 @@ function initialValues(
 }
 
 function currency(amount: number): string {
-  return `${new Intl.NumberFormat("ar-SA", { minimumFractionDigits: 0, maximumFractionDigits: 2 }).format(amount)} ر.س`;
+  return `${new Intl.NumberFormat("ar-SA", { minimumFractionDigits: 0, maximumFractionDigits: 2 }).format(amount)} ${RIYAL}`;
 }
 
 /** Single-line fields use Input, multi-line ones Textarea (react-native-reusables). */
@@ -725,7 +725,7 @@ function EstateFormModal({
       invoices: state.invoices.map((invoice) => ({
         value: invoice.id,
         label: invoice.number,
-        detail: `${invoice.amount} ر.س · ${invoice.status}`,
+        detail: `${invoice.amount} ${RIYAL} · ${invoice.status}`,
       })),
     };
   }, [state, initial?.id]);

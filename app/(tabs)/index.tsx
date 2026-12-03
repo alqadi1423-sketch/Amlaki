@@ -10,6 +10,7 @@ import {
   getMetrics,
   today,
   type EntityKind,
+  RIYAL,
 } from "@/lib/estate";
 import FormModal from "@/components/estate/forms";
 import {
@@ -244,7 +245,7 @@ export default function HomeScreen() {
           >
             {formatMoney(metrics.net)}
           </T>
-          <T style={{ color: "#C9DDD1", fontSize: 12 }}>ر.س</T>
+          <T bold style={{ color: "#C9DDD1", fontSize: 37, lineHeight: 58 }}>{RIYAL}</T>
         </View>
         <T style={{ color: "#9FBAAA", fontSize: 10, marginBottom: 19 }}>
           الإيرادات المحصّلة ناقص المصروفات المسجّلة
@@ -269,8 +270,7 @@ export default function HomeScreen() {
                 lineHeight: 31,
               }}
             >
-              {formatMoney(metrics.income)}
-              <T style={{ fontSize: 10, color: "#C8DDCF" }}> ر.س</T>
+              {formatMoney(metrics.income)} {RIYAL}
             </T>
           </View>
           <View style={{ width: 1, height: 47, backgroundColor: "#38615B" }} />
@@ -290,8 +290,7 @@ export default function HomeScreen() {
                 lineHeight: 31,
               }}
             >
-              {formatMoney(metrics.expenses)}
-              <T style={{ fontSize: 10, color: "#C8DDCF" }}> ر.س</T>
+              {formatMoney(metrics.expenses)} {RIYAL}
             </T>
           </View>
         </View>
@@ -329,8 +328,7 @@ export default function HomeScreen() {
             <Ionicons name="time-outline" size={17} color={C.amber} />
           </View>
           <T bold style={{ fontSize: 21, lineHeight: 38, marginTop: 5 }}>
-            {formatMoney(metrics.due)}
-            <T style={{ fontSize: 9, color: C.muted }}> ر.س</T>
+            {formatMoney(metrics.due)} {RIYAL}
           </T>
           <T style={{ fontSize: 9, color: C.muted, lineHeight: 17 }}>
             حتى اليوم · {due.length} عقود
@@ -354,7 +352,7 @@ export default function HomeScreen() {
           </View>
           <View style={{ flex: 1 }}>
             <T bold style={{ color: C.amber, fontSize: 11 }}>
-              {formatMoney(metrics.overdue)} ر.س بانتظار التحصيل
+              {formatMoney(metrics.overdue)} {RIYAL} بانتظار التحصيل
             </T>
             <T style={{ color: "#A88A5E", fontSize: 9, lineHeight: 18 }}>
               دفعات تجاوزت تاريخ الاستحقاق
@@ -536,7 +534,7 @@ export default function HomeScreen() {
                     lineHeight: 16,
                   }}
                 >
-                  {r.date} · ر.س
+                  {r.date} · {RIYAL}
                 </T>
               </View>
             </Pressable>

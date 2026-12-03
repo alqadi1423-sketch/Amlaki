@@ -5,7 +5,7 @@ import { router } from "expo-router";
 import * as FileSystem from "expo-file-system/legacy";
 import * as DocumentPicker from "expo-document-picker";
 import { useEstate } from "@/lib/estate-context";
-import { formatMoney, getContractBalance, type EntityKind } from "@/lib/estate";
+import { RIYAL, formatMoney, getContractBalance, type EntityKind } from "@/lib/estate";
 import { serializeBackup, verifyBackup } from "@/lib/accounting";
 import FormModal from "@/components/estate/forms";
 import { Button as UIButton } from "@/components/ui/button";
@@ -234,7 +234,7 @@ export default function MoreScreen() {
                           marginVertical: 7,
                         }}
                       >
-                        مستحق حتى اليوم: {formatMoney(due)} ر.س
+                        مستحق حتى اليوم: {formatMoney(due)} {RIYAL}
                       </T>
                       <View style={[s.row, { gap: 8 }]}>
                         <View style={{ flex: 1 }}>
