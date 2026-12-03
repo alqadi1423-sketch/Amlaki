@@ -1,0 +1,81 @@
+# Builds an installable Android APK on GitHub, with no Expo account,
+# no EAS cloud build and no Manus. Runs on every push to main and on demand
+# (Actions tab, "Android APK", "Run workflow"). Pull requests build too,
+# without publishing a release.
+name: Android APK
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: android-apk-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  EXPO_NO_TELEMETRY: "1"
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - run: pnpm install --frozen-lockfile
+
+      - name: Type check, lint and tests
+        run: |
+          pnpm check
+          pnpm lint
+          pnpm test
+
+      # Generates the native android/ folder locally from app.config.ts.
+      - name: Generate the Android project
+        run: npx expo prebuild --platform android --no-install --clean
+
+      - uses: gradle/actions/setup-gradle@v4
+
+      # Without a release keystore, Expo's template signs the release build
+      # with the debug key: fine to install directly, not for Google Play.
+      - name: Build the release APK
+        working-directory: android
+        run: ./gradlew assembleRelease --no-daemon
+
+      - name: Name the APK
+        run: |
+          mkdir -p out
+          cp android/app/build/outputs/apk/release/app-release.apk "out/amlaki-${{ github.run_number }}.apk"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: amlaki-apk-${{ github.run_number }}
+          path: out/*.apk
+          retention-days: 30
+
+      # A release per build, so the APK can be downloaded on a phone.
+      - name: Publish a GitHub release
+        if: github.event_name != 'pull_request'
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: build-${{ github.run_number }}
+          name: أملاكي ${{ github.run_number }}
+          prerelease: true
+          files: out/*.apk
