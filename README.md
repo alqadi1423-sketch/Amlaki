@@ -18,6 +18,8 @@
 
 شاشات التنقل في `app/(tabs)/`، ومكونات الواجهة والنماذج في `components/estate/`، والحسابات والتحقق ونموذج التشغيل في `lib/estate.ts`، وقيود الدفتر والنسخ في `lib/accounting.ts`، والحفظ المحلي في `lib/estate-context.tsx`. الحالات الجديدة اختيارية عند قراءة البيانات القديمة، لذلك لا تحتاج النسخ السابقة إلى ترحيل يدوي. الاختبارات المالية واختبارات التخزين تستخدم بيانات وهمية ومحاكاة ولا تكتب إلى بيانات المستخدم أو قاعدة البيانات المشتركة.
 
+مكونات الواجهة الأساسية (النص، الأزرار، البطاقات، الشارات، حقول الإدخال) في `components/ui/` منقولة من مكتبة [react-native-reusables](https://github.com/founded-labs/react-native-reusables) (رخصة MIT) ومعدلة لخط Cairo والاتجاه من اليمين لليسار، وتعتمد على NativeWind. ألوانها معرفة في `tailwind.config.js` باسم `amlakiTokens`. مكونات `components/estate/ui.tsx` مبنية فوقها، فأي تغيير في شكل الأزرار أو البطاقات يكون في `components/ui/` أو في الألوان.
+
 ## التطوير
 
 تدار خدمتا `pnpm dev:metro` على 8081 و`pnpm dev:server` على 3000 من إعدادات تشغيل المشروع في Manus. أوامر التحقق المحدودة: `pnpm check` و`pnpm lint` و`pnpm test`. يمكن فحص تجميع الويب باستخدام `npx expo export --platform web --output-dir dist-web`، وتجميع جافاسكريبت أندرويد باستخدام `npx expo export --platform android --no-bytecode --output-dir dist-android`.

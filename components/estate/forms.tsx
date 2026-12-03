@@ -17,6 +17,10 @@ import {
 import { Ionicons } from "@expo/vector-icons";
 import * as DocumentPicker from "expo-document-picker";
 import * as FileSystem from "expo-file-system/legacy";
+import { Button as UIButton } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Text as UIText } from "@/components/ui/text";
+import { Textarea } from "@/components/ui/textarea";
 import { useEstate } from "@/lib/estate-context";
 import { getContractBalance, today, type EntityKind } from "@/lib/estate";
 
@@ -437,6 +441,14 @@ function initialValues(
 
 function currency(amount: number): string {
   return `${new Intl.NumberFormat("ar-SA", { minimumFractionDigits: 0, maximumFractionDigits: 2 }).format(amount)} ر.س`;
+}
+
+/** Single-line fields use Input, multi-line ones Textarea (react-native-reusables). */
+function FieldInput({
+  multiline,
+  ...props
+}: React.ComponentProps<typeof Input> & { multiline?: boolean }) {
+  return multiline ? <Textarea {...props} /> : <Input {...props} />;
 }
 
 function FieldLabel({
@@ -883,19 +895,16 @@ function EstateFormModal({
         />
         <View style={styles.card} accessibilityViewIsModal>
           <View style={styles.header}>
-            <Pressable
-              accessibilityRole="button"
+            <UIButton
+              variant="secondary"
+              size="icon"
               accessibilityLabel="إغلاق النموذج"
-              accessibilityState={{ disabled: saving }}
               disabled={saving}
               onPress={close}
-              style={({ pressed }) => [
-                styles.closeButton,
-                pressed && styles.pressed,
-              ]}
+              className="h-11 w-11 rounded-[14px]"
             >
               <Ionicons name="close" size={23} color={COLORS.teal} />
-            </Pressable>
+            </UIButton>
             <View style={styles.headingCopy}>
               <Text style={styles.title} accessibilityRole="header">
                 {editing ? "تعديل" : "إضافة"} {NAMES[kind].title}
@@ -942,7 +951,8 @@ function EstateFormModal({
                 ) : (
                   <View style={styles.field}>
                     <FieldLabel label={field.label} required={field.required} />
-                    <TextInput
+                    <FieldInput
+                      multiline={field.multiline}
                       accessibilityLabel={field.label}
                       accessibilityState={{ disabled: saving || !ready }}
                       value={displayedValues[field.key] ?? ""}
@@ -955,8 +965,8 @@ function EstateFormModal({
                       keyboardType={field.keyboard ?? "default"}
                       autoCapitalize={field.ltr ? "none" : "sentences"}
                       autoCorrect={!field.ltr && !field.select}
-                      multiline={field.multiline}
                       textAlign={field.ltr ? "left" : "right"}
+                      className={field.ltr ? "text-left" : undefined}
                       style={[
                         styles.input,
                         field.ltr && styles.ltrInput,
@@ -1046,60 +1056,47 @@ function EstateFormModal({
             )}
           </ScrollView>
           <View style={styles.footer}>
-            <Pressable
-              accessibilityRole="button"
+            <UIButton
+              size="lg"
               accessibilityLabel={`حفظ ${NAMES[kind].save}`}
-              accessibilityState={{
-                disabled: saving || !ready || missingReferences.length > 0,
-                busy: saving,
-              }}
+              accessibilityState={{ busy: saving }}
               disabled={saving || !ready || missingReferences.length > 0}
               onPress={handleSave}
-              style={({ pressed }) => [
-                styles.saveButton,
-                (saving || !ready || missingReferences.length > 0) &&
-                  styles.disabledButton,
-                pressed && styles.pressed,
-              ]}
+              className="flex-1"
             >
               {saving ? (
                 <ActivityIndicator color="#FFFFFF" size="small" />
               ) : (
                 <Ionicons name="checkmark-outline" size={22} color="#FFFFFF" />
               )}
-              <Text style={styles.saveText}>
+              <UIText className="text-sm">
                 {saving ? "جارٍ الحفظ..." : `حفظ ${NAMES[kind].save}`}
-              </Text>
-            </Pressable>
+              </UIText>
+            </UIButton>
             {editing && (
-              <Pressable
-                accessibilityRole="button"
+              <UIButton
+                size="lg"
+                variant={confirmDelete ? "destructive" : "outline"}
                 accessibilityLabel={confirmDelete ? `تأكيد حذف ${NAMES[kind].save}` : `حذف ${NAMES[kind].save}`}
                 disabled={saving || !ready}
                 onPress={handleDelete}
-                style={({ pressed }) => [
-                  styles.cancelButton,
-                  confirmDelete && styles.deleteConfirm,
-                  pressed && styles.pressed,
-                ]}
+                className="min-w-[80px] px-4"
               >
-                <Text style={[styles.cancelText, styles.deleteText, confirmDelete && styles.deleteConfirmText]}>
+                <UIText className={confirmDelete ? "text-[13px]" : "text-[13px] text-destructive"}>
                   {confirmDelete ? "اضغط للتأكيد" : "حذف"}
-                </Text>
-              </Pressable>
+                </UIText>
+              </UIButton>
             )}
-            <Pressable
-              accessibilityRole="button"
+            <UIButton
+              size="lg"
+              variant="outline"
               accessibilityLabel="إلغاء وإغلاق النموذج"
               disabled={saving}
               onPress={close}
-              style={({ pressed }) => [
-                styles.cancelButton,
-                pressed && styles.pressed,
-              ]}
+              className="min-w-[80px] px-4"
             >
-              <Text style={styles.cancelText}>إلغاء</Text>
-            </Pressable>
+              <UIText className="text-[13px] text-muted-foreground">إلغاء</UIText>
+            </UIButton>
           </View>
         </View>
       </KeyboardAvoidingView>
@@ -1108,9 +1105,6 @@ function EstateFormModal({
 }
 
 const styles = StyleSheet.create({
-  deleteText: { color: "#B42318" },
-  deleteConfirm: { backgroundColor: "#B42318", borderColor: "#B42318" },
-  deleteConfirmText: { color: "#FFFFFF" },
   overlay: {
     flex: 1,
     alignItems: "center",
@@ -1407,35 +1401,5 @@ const styles = StyleSheet.create({
     borderTopColor: COLORS.border,
     backgroundColor: "#FCFDF9",
   },
-  saveButton: {
-    flex: 1,
-    minHeight: 52,
-    flexDirection: "row-reverse",
-    gap: 9,
-    alignItems: "center",
-    justifyContent: "center",
-    backgroundColor: COLORS.teal,
-    borderRadius: 13,
-    paddingHorizontal: 16,
-    paddingVertical: 10,
-  },
-  saveText: {
-    fontFamily: "CairoBold",
-    fontSize: 14,
-    color: "#FFFFFF",
-    writingDirection: "rtl",
-  },
-  cancelButton: {
-    minWidth: 80,
-    minHeight: 52,
-    alignItems: "center",
-    justifyContent: "center",
-    borderWidth: 1,
-    borderColor: COLORS.border,
-    borderRadius: 13,
-    paddingHorizontal: 16,
-  },
-  cancelText: { fontFamily: "CairoBold", fontSize: 13, color: COLORS.muted },
-  disabledButton: { opacity: 0.5 },
   pressed: { opacity: 0.75 },
 });
