@@ -62,6 +62,24 @@ describe("دفتر الحسابات والنسخ الاحتياطية", () => {
 });
 
 describe("مركز التشغيل", () => {
+  it("يحفظ سجل اعتماد الفاتورة مع التاريخ والهوية ويقبل الفواتير القديمة", () => {
+    const source = {
+      ...emptyState(),
+      properties: [{ id: "p1", name: "النخيل", city: "الرياض", district: "النخيل", type: "residential" as const }],
+      suppliers: [{ id: "s1", name: "مورد", phone: "", email: "", category: "صيانة", notes: "" }],
+    };
+    const approved = saveRecord(source, "invoice", {
+      propertyId: "p1", supplierId: "s1", number: "INV-2", issueDate: "2026-12-01",
+      dueDate: "2026-12-10", amount: 500, description: "صيانة", paymentDate: "2026-12-10",
+      paymentMethod: "bank", status: "unpaid", approvedAt: "2026-12-02", approvedBy: "المستخدم المحلي",
+    });
+    expect(approved.invoices[0]).toMatchObject({ approvedAt: "2026-12-02", approvedBy: "المستخدم المحلي" });
+    expect(() => saveRecord(source, "invoice", {
+      propertyId: "p1", supplierId: "s1", number: "INV-3", issueDate: "2026-12-01",
+      dueDate: "2026-12-10", amount: 500, description: "قديمة", paymentMethod: "bank", status: "unpaid",
+    })).not.toThrow();
+  });
+
   it("يقرأ الحالة القديمة دون مصفوفات التشغيل ويقبل سجل مورد صالح", () => {
     const legacy = emptyState() as Record<string, unknown>;
     delete legacy.suppliers;

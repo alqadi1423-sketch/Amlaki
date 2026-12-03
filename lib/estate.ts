@@ -50,6 +50,8 @@ export type Invoice = {
   issueDate: string; dueDate: string; amount: number; description: string;
   paymentDate: string; paymentMethod: "bank" | "cash" | "transfer";
   status: "draft" | "unpaid" | "paid" | "overdue";
+  approvedAt?: string;
+  approvedBy?: string;
 };
 export type Deposit = {
   id: string; contractId: string; amount: number; date: string;
@@ -783,6 +785,10 @@ export function saveRecord(
       };
       break;
     case "invoice":
+      {
+      const approvedAt = record.approvedAt ? requireDate(record.approvedAt, "تاريخ اعتماد الفاتورة") : undefined;
+      const approvedBy = record.approvedBy ? text(record.approvedBy, "اسم معتمد الفاتورة", 120) : undefined;
+      const status = choice(record.status, ["draft", "unpaid", "paid", "overdue"], "حالة الفاتورة");
       normalized = {
         id,
         propertyId: reference(record.propertyId, state.properties, "العقار"),
@@ -794,9 +800,12 @@ export function saveRecord(
         description: text(record.description, "وصف الفاتورة", 1000),
         paymentDate: record.paymentDate ? requireDate(record.paymentDate, "تاريخ السداد") : requireDate(record.dueDate, "تاريخ الاستحقاق"),
         paymentMethod: choice(record.paymentMethod ?? "bank", ["bank", "cash", "transfer"], "طريقة السداد"),
-        status: choice(record.status, ["draft", "unpaid", "paid", "overdue"], "حالة الفاتورة"),
+        status,
+        ...(approvedAt ? { approvedAt } : {}),
+        ...(approvedBy ? { approvedBy } : {}),
       };
       break;
+      }
     case "deposit":
       normalized = {
         id,
