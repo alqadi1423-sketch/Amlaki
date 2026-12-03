@@ -16,6 +16,7 @@ import {
 } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import * as DocumentPicker from "expo-document-picker";
+import * as FileSystem from "expo-file-system/legacy";
 import { useEstate } from "@/lib/estate-context";
 import { getContractBalance, today, type EntityKind } from "@/lib/estate";
 
@@ -314,6 +315,7 @@ const FIELDS: Record<EntityKind, FieldDefinition[]> = {
       multiline: true,
       placeholder: "مثال: صيانة المكيفات",
     },
+    { key: "method", label: "طريقة الدفع", required: true, select: "method" },
   ],
   supplier: [
     { key: "name", label: "اسم المورد", required: true, placeholder: "مثال: مؤسسة الصيانة الحديثة" },
@@ -352,6 +354,7 @@ const FIELDS: Record<EntityKind, FieldDefinition[]> = {
     { key: "date", label: "التاريخ", required: true, date: true, ltr: true },
     { key: "kind", label: "النوع", required: true, select: "depositKind" },
     { key: "status", label: "الحالة", required: true, select: "depositStatus" },
+    { key: "settledDate", label: "تاريخ الإعادة أو التطبيق", date: true, ltr: true, helper: "يُملأ عند إعادة التأمين أو تطبيقه على الإيجار. إذا تُرك فارغًا يُعتمد تاريخ الاستلام." },
     { key: "note", label: "ملاحظة", multiline: true },
   ],
   insurance: [
@@ -415,7 +418,7 @@ function initialValues(
     tenant: {},
     contract: { startDate: today(), rent: "2500", frequency: "monthly" },
     payment: { date: today(), amount: "", method: "bank" },
-    expense: { date: today(), amount: "", category: "maintenance" },
+    expense: { date: today(), amount: "", category: "maintenance", method: "cash" },
     supplier: { category: "" },
     maintenance: { date: today(), amount: "0", priority: "medium", status: "open" },
     invoice: { issueDate: today(), dueDate: today(), paymentDate: today(), paymentMethod: "bank", status: "unpaid" },
@@ -630,7 +633,8 @@ function EstateFormModal({
   defaults,
   onClose,
 }: FormModalProps) {
-  const { state, ready, save } = useEstate();
+  const { state, ready, save, remove } = useEstate();
+  const [confirmDelete, setConfirmDelete] = useState(false);
   const { width } = useWindowDimensions();
   const [values, setValues] = useState<Values>(() =>
     initialValues(kind, defaults, initial),
@@ -771,6 +775,11 @@ function EstateFormModal({
         setError(`يرجى إدخال ${field.label}.`);
         return;
       }
+      // Optional fields may stay empty (an optional cost of 0 counts as empty).
+      if (!field.required && (!value || (field.numeric && parseAmount(value) === 0))) {
+        record[field.key] = "";
+        continue;
+      }
       if (field.numeric) {
         const amount = parseAmount(value);
         if (!Number.isFinite(amount) || amount <= 0) {
@@ -815,6 +824,42 @@ function EstateFormModal({
       savingRef.current = false;
       setSaving(false);
     }
+  }
+
+  async function handleDelete() {
+    if (savingRef.current || !ready || !editing) return;
+    if (!confirmDelete) {
+      setConfirmDelete(true);
+      setError("");
+      return;
+    }
+    savingRef.current = true;
+    setSaving(true);
+    const currentSession = sessionRef.current;
+    try {
+      await remove(kind, String(initial?.id));
+      if (sessionRef.current === currentSession) onClose();
+    } catch (cause: unknown) {
+      if (sessionRef.current === currentSession) {
+        setConfirmDelete(false);
+        setError(cause instanceof Error ? cause.message : "تعذّر حذف السجل. حاول مجددًا.");
+      }
+    } finally {
+      savingRef.current = false;
+      setSaving(false);
+    }
+  }
+
+  /** Copies the picked file out of the OS cache, which Android may clear at any time. */
+  async function keepAttachment(asset: { name: string; uri: string }) {
+    const directory = FileSystem.documentDirectory;
+    if (!directory) return asset; // Web preview: no app documents folder.
+    const folder = `${directory}attachments/`;
+    await FileSystem.makeDirectoryAsync(folder, { intermediates: true });
+    const safeName = asset.name.replace(/[^\p{L}\p{N}._-]+/gu, "_").slice(-120);
+    const target = `${folder}${Date.now().toString(36)}-${safeName}`;
+    await FileSystem.copyAsync({ from: asset.uri, to: target });
+    return { name: asset.name, uri: target };
   }
 
   function close() {
@@ -969,8 +1014,12 @@ function EstateFormModal({
                       copyToCacheDirectory: true,
                       multiple: false,
                     });
-                    if (!result.canceled && result.assets[0])
-                      setAttachment({ name: result.assets[0].name, uri: result.assets[0].uri });
+                    if (result.canceled || !result.assets[0]) return;
+                    try {
+                      setAttachment(await keepAttachment({ name: result.assets[0].name, uri: result.assets[0].uri }));
+                    } catch {
+                      setError("تعذّر نسخ المرفق إلى مستندات التطبيق. حاول مجددًا أو اختر ملفًا آخر.");
+                    }
                   }}
                   style={[styles.select, (saving || !ready) && styles.disabledInput]}
                 >
@@ -978,7 +1027,7 @@ function EstateFormModal({
                   <Text style={styles.inputText}>{attachment?.name ?? "اختر PDF أو صورة"}</Text>
                 </Pressable>
                 {!!attachment && <Pressable onPress={() => setAttachment(null)}><Text style={styles.helper}>إزالة المرفق</Text></Pressable>}
-                <Text style={styles.helper}>يحفظ التطبيق اسم الملف ومرجعه المحلي فقط؛ لا يتم رفعه إلى خادم.</Text>
+                <Text style={styles.helper}>يُنسخ الملف إلى مستندات التطبيق على هذا الجهاز ولا يُرفع إلى خادم. النسخة الاحتياطية تحفظ اسمه ومساره فقط، لا الملف نفسه.</Text>
               </View>
             )}
             {!!error && (
@@ -1022,6 +1071,23 @@ function EstateFormModal({
                 {saving ? "جارٍ الحفظ..." : `حفظ ${NAMES[kind].save}`}
               </Text>
             </Pressable>
+            {editing && (
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={confirmDelete ? `تأكيد حذف ${NAMES[kind].save}` : `حذف ${NAMES[kind].save}`}
+                disabled={saving || !ready}
+                onPress={handleDelete}
+                style={({ pressed }) => [
+                  styles.cancelButton,
+                  confirmDelete && styles.deleteConfirm,
+                  pressed && styles.pressed,
+                ]}
+              >
+                <Text style={[styles.cancelText, styles.deleteText, confirmDelete && styles.deleteConfirmText]}>
+                  {confirmDelete ? "اضغط للتأكيد" : "حذف"}
+                </Text>
+              </Pressable>
+            )}
             <Pressable
               accessibilityRole="button"
               accessibilityLabel="إلغاء وإغلاق النموذج"
@@ -1042,6 +1108,9 @@ function EstateFormModal({
 }
 
 const styles = StyleSheet.create({
+  deleteText: { color: "#B42318" },
+  deleteConfirm: { backgroundColor: "#B42318", borderColor: "#B42318" },
+  deleteConfirmText: { color: "#FFFFFF" },
   overlay: {
     flex: 1,
     alignItems: "center",
