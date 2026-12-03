@@ -8,6 +8,7 @@ import React, {
 } from "react";
 import {
   createDemoState,
+  deleteRecord,
   emptyState,
   parseEstateState,
   saveRecord,
@@ -20,6 +21,43 @@ import { createBackup } from "./accounting";
 /** Prototype only: unencrypted on-device storage; no backend sync or authentication. */
 export const ESTATE_STORAGE_KEY = "amlaki.estate.v1";
 export const ESTATE_PRE_RESTORE_BACKUP_KEY = "amlaki.estate.pre-restore.v1";
+/**
+ * The whole workspace lives in one AsyncStorage value. Android cannot read a
+ * single row much larger than ~2MB, so the activity log keeps only recent entries.
+ */
+export const MAX_ACTIVITIES = 1000;
+
+const ENTITY_LABELS: Record<EntityKind, string> = {
+  property: "عقار",
+  unit: "وحدة",
+  tenant: "مستأجر",
+  contract: "عقد",
+  payment: "دفعة",
+  expense: "مصروف",
+  supplier: "مورد",
+  maintenance: "طلب صيانة",
+  invoice: "فاتورة",
+  deposit: "تأمين",
+  insurance: "وثيقة تأمين",
+};
+const COLLECTION_OF: Record<EntityKind, keyof EstateState> = {
+  property: "properties",
+  unit: "units",
+  tenant: "tenants",
+  contract: "contracts",
+  payment: "payments",
+  expense: "expenses",
+  supplier: "suppliers",
+  maintenance: "maintenances",
+  invoice: "invoices",
+  deposit: "deposits",
+  insurance: "insurances",
+};
+const activityId = () =>
+  `activity-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`;
+export function appendActivity(activities: Activity[], activity: Activity): Activity[] {
+  return [...activities, activity].slice(-MAX_ACTIVITIES);
+}
 
 type EstateSnapshot = {
   state: EstateState;
@@ -28,6 +66,7 @@ type EstateSnapshot = {
 };
 type EstateContextValue = EstateSnapshot & {
   save: (kind: EntityKind, record: Record<string, unknown>) => Promise<void>;
+  remove: (kind: EntityKind, id: string) => Promise<void>;
   reset: (mode: "empty" | "demo") => Promise<void>;
   restore: (next: EstateState) => Promise<void>;
 };
@@ -156,17 +195,37 @@ export function createEstateStore(storage: LocalEstateStorage = AsyncStorage) {
           "لا يمكن الحفظ لأن البيانات المحلية لم تُحمّل بصورة سليمة. أعد فتح التطبيق أو أعد التهيئة أولاً لاستبدالها.",
         );
       const next = saveRecord(snapshot.state, kind, input);
+      const creating = input.id === undefined;
+      const collection = next[COLLECTION_OF[kind]] as { id: string }[];
       const activity: Activity = {
-        id: `activity-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`,
+        id: activityId(),
         at: new Date().toISOString(),
-        action: input.id === undefined ? "create" : "update",
+        action: creating ? "create" : "update",
         entity: kind,
-        entityId: typeof input.id === "string" ? input.id : "new",
-        summary: input.id === undefined ? `إضافة ${kind}` : `تعديل ${kind}`,
+        // A new record is appended, so its generated id is the last one.
+        entityId: creating ? (collection[collection.length - 1]?.id ?? "") : String(input.id),
+        summary: `${creating ? "إضافة" : "تعديل"} ${ENTITY_LABELS[kind]}`,
       };
-      await persist({ ...next, activities: [...next.activities, activity] });
+      await persist({ ...next, activities: appendActivity(next.activities, activity) });
     });
   };
+  const remove = (kind: EntityKind, id: string): Promise<void> =>
+    enqueue(async () => {
+      if (blocked)
+        throw new Error(
+          "لا يمكن الحذف لأن البيانات المحلية لم تُحمّل بصورة سليمة. أعد فتح التطبيق أو أعد التهيئة أولاً.",
+        );
+      const next = deleteRecord(snapshot.state, kind, id);
+      const activity: Activity = {
+        id: activityId(),
+        at: new Date().toISOString(),
+        action: "delete",
+        entity: kind,
+        entityId: id,
+        summary: `حذف ${ENTITY_LABELS[kind]}`,
+      };
+      await persist({ ...next, activities: appendActivity(next.activities, activity) });
+    });
   const reset = (mode: "empty" | "demo"): Promise<void> =>
     enqueue(async () => {
       if (mode !== "empty" && mode !== "demo")
@@ -196,14 +255,14 @@ export function createEstateStore(storage: LocalEstateStorage = AsyncStorage) {
           JSON.stringify(createBackup(snapshot.state)),
         );
         const activity: Activity = {
-          id: `activity-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`,
+          id: activityId(),
           at: new Date().toISOString(),
           action: "restore",
           entity: "backup",
           entityId: "restore",
           summary: "استعادة نسخة احتياطية بعد التحقق",
         };
-        await persist({ ...validated, activities: [...validated.activities, activity] });
+        await persist({ ...validated, activities: appendActivity(validated.activities, activity) });
       } catch (cause) {
         throw cause instanceof Error
           ? cause
@@ -220,6 +279,7 @@ export function createEstateStore(storage: LocalEstateStorage = AsyncStorage) {
     },
     initialize,
     save,
+    remove,
     reset,
     restore,
   };
@@ -237,7 +297,7 @@ export function EstateProvider({ children }: { children: React.ReactNode }) {
   }, [store]);
   return (
     <EstateContext.Provider
-      value={{ ...snapshot, save: store.save, reset: store.reset, restore: store.restore }}
+      value={{ ...snapshot, save: store.save, remove: store.remove, reset: store.reset, restore: store.restore }}
     >
       {children}
     </EstateContext.Provider>

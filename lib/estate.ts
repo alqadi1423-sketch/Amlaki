@@ -37,6 +37,7 @@ export type Expense = {
   date: string;
   category: "maintenance" | "utilities" | "management" | "other";
   description: string;
+  method: "bank" | "cash" | "transfer";
 };
 export type Supplier = { id: string; name: string; phone: string; email: string; category: string; notes: string };
 export type Maintenance = {
@@ -56,6 +57,8 @@ export type Invoice = {
 export type Deposit = {
   id: string; contractId: string; amount: number; date: string;
   kind: "security" | "advance"; status: "held" | "returned" | "applied"; note: string;
+  /** Date the deposit was returned or applied; required unless status is held. */
+  settledDate?: string;
 };
 export type InsuranceDocument = {
   id: string; propertyId: string; provider: string; policyNumber: string;
@@ -65,7 +68,7 @@ export type InsuranceDocument = {
 export type Activity = {
   id: string;
   at: string;
-  action: "create" | "update" | "reset" | "restore";
+  action: "create" | "update" | "delete" | "reset" | "restore";
   entity: string;
   entityId: string;
   summary: string;
@@ -359,6 +362,29 @@ export function getMetrics(
         expense.date <= end,
     )
     .reduce((sum, expense) => sum + cents(expense.amount), 0);
+  // Approved (non-draft) supplier invoices are expensed on their issue date,
+  // matching the ledger, so the dashboard and trial balance agree.
+  const invoiceCents = state.invoices
+    .filter(
+      (invoice) =>
+        invoice.status !== "draft" &&
+        (propertyId === "all" || invoice.propertyId === propertyId) &&
+        invoice.issueDate >= start &&
+        invoice.issueDate <= end,
+    )
+    .reduce((sum, invoice) => sum + cents(invoice.amount), 0);
+  // Deposits applied to rent become rental income on their settlement date.
+  const appliedDepositCents = state.deposits
+    .filter(
+      (deposit) =>
+        deposit.status === "applied" &&
+        contractIds.has(deposit.contractId) &&
+        (deposit.settledDate ?? deposit.date) >= start &&
+        (deposit.settledDate ?? deposit.date) <= end,
+    )
+    .reduce((sum, deposit) => sum + cents(deposit.amount), 0);
+  const totalIncomeCents = incomeCents + appliedDepositCents;
+  const totalExpenseCents = expenseCents + invoiceCents;
   let dueCents = 0;
   let overdueCents = 0;
   let scheduledCents = 0;
@@ -378,9 +404,9 @@ export function getMetrics(
     getActiveContract(unit.id, state, asOf),
   ).length;
   return {
-    income: money(incomeCents),
-    expenses: money(expenseCents),
-    net: money(incomeCents - expenseCents),
+    income: money(totalIncomeCents),
+    expenses: money(totalExpenseCents),
+    net: money(totalIncomeCents - totalExpenseCents),
     due: money(dueCents),
     overdue: money(overdueCents),
     occupied,
@@ -541,6 +567,7 @@ export function createDemoState(): EstateState {
         date: month(offset, offset === 0 ? 1 : 10),
         category: index % 2 === 0 ? "utilities" : "management",
         description: "مصروف تشغيلي تجريبي",
+        method: "bank",
       });
     }
   }
@@ -551,6 +578,7 @@ export function createDemoState(): EstateState {
     date: month(0),
     category: "maintenance",
     description: "صيانة مضخة المياه — مثال تجريبي",
+    method: "cash",
   });
   return state;
 }
@@ -766,6 +794,8 @@ export function saveRecord(
           "تصنيف المصروف",
         ),
         description: text(record.description, "وصف المصروف", 1000),
+        // Legacy expenses had no method and were always posted to cash.
+        method: choice(record.method ?? "cash", ["bank", "cash", "transfer"], "طريقة الدفع"),
       };
       break;
     case "supplier":
@@ -815,17 +845,30 @@ export function saveRecord(
       };
       break;
       }
-    case "deposit":
+    case "deposit": {
+      const date = requireDate(record.date, "تاريخ التأمين");
+      const status = choice(record.status, ["held", "returned", "applied"], "حالة التأمين");
+      // Legacy settled deposits without a settlement date fall back to the receipt date.
+      const settledDate =
+        status === "held"
+          ? undefined
+          : record.settledDate
+            ? requireDate(record.settledDate, "تاريخ الإعادة أو التطبيق")
+            : date;
+      if (settledDate && settledDate < date)
+        throw new Error("يجب أن يكون تاريخ الإعادة أو التطبيق بعد تاريخ استلام التأمين أو في اليوم نفسه.");
       normalized = {
         id,
         contractId: reference(record.contractId, state.contracts, "العقد"),
         amount: positiveAmount(record.amount, "مبلغ التأمين"),
-        date: requireDate(record.date, "تاريخ التأمين"),
+        date,
         kind: choice(record.kind, ["security", "advance"], "نوع التأمين"),
-        status: choice(record.status, ["held", "returned", "applied"], "حالة التأمين"),
+        status,
         note: text(record.note, "ملاحظة التأمين", 2000, true),
+        ...(settledDate ? { settledDate } : {}),
       };
       break;
+    }
     case "insurance": {
       const issueDate = requireDate(record.issueDate, "تاريخ إصدار الوثيقة");
       const expiryDate = requireDate(record.expiryDate, "تاريخ انتهاء الوثيقة");
@@ -853,6 +896,58 @@ export function saveRecord(
     ? records.map((item) => (item.id === id ? normalized : item))
     : [...records, normalized];
   return { ...state, [key]: next };
+}
+
+/** Records that still point at a record and block its deletion. */
+const DEPENDENTS: Partial<Record<EntityKind, { kind: EntityKind; field: string; label: string }[]>> = {
+  property: [
+    { kind: "unit", field: "propertyId", label: "وحدات" },
+    { kind: "expense", field: "propertyId", label: "مصروفات" },
+    { kind: "maintenance", field: "propertyId", label: "طلبات صيانة" },
+    { kind: "invoice", field: "propertyId", label: "فواتير" },
+    { kind: "insurance", field: "propertyId", label: "وثائق تأمين" },
+  ],
+  unit: [
+    { kind: "contract", field: "unitId", label: "عقود" },
+    { kind: "maintenance", field: "unitId", label: "طلبات صيانة" },
+  ],
+  tenant: [{ kind: "contract", field: "tenantId", label: "عقود" }],
+  contract: [
+    { kind: "payment", field: "contractId", label: "دفعات" },
+    { kind: "deposit", field: "contractId", label: "تأمينات" },
+  ],
+  supplier: [
+    { kind: "maintenance", field: "supplierId", label: "طلبات صيانة" },
+    { kind: "invoice", field: "supplierId", label: "فواتير" },
+  ],
+  invoice: [{ kind: "maintenance", field: "invoiceId", label: "طلبات صيانة" }],
+};
+
+/** Pure delete; refuses while other records still reference the target. */
+export function deleteRecord(
+  state: EstateState,
+  kind: EntityKind,
+  id: string,
+): EstateState {
+  if (!Object.prototype.hasOwnProperty.call(COLLECTIONS, kind))
+    throw new Error("نوع السجل غير صالح.");
+  const key = COLLECTIONS[kind];
+  const records = state[key] as Array<{ id: string }>;
+  if (!records.some((record) => record.id === id))
+    throw new Error("السجل غير موجود، ربما حُذف مسبقًا.");
+  const blockers = (DEPENDENTS[kind] ?? [])
+    .map((dependent) => {
+      const count = (state[COLLECTIONS[dependent.kind]] as unknown as Record<string, unknown>[]).filter(
+        (record) => record[dependent.field] === id,
+      ).length;
+      return count ? `${count} ${dependent.label}` : "";
+    })
+    .filter(Boolean);
+  if (blockers.length)
+    throw new Error(
+      `لا يمكن حذف هذا السجل لأنه مرتبط بـ ${blockers.join("، ")}. احذف السجلات المرتبطة أو عدّلها أولًا.`,
+    );
+  return { ...state, [key]: records.filter((record) => record.id !== id) };
 }
 
 /** Fail closed on malformed/corrupt stored data, without replacing it with demo. */
