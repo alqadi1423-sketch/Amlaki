@@ -15,6 +15,7 @@ import {
   type KeyboardTypeOptions,
 } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
+import * as DocumentPicker from "expo-document-picker";
 import { useEstate } from "@/lib/estate-context";
 import { getContractBalance, today, type EntityKind } from "@/lib/estate";
 
@@ -637,6 +638,11 @@ function EstateFormModal({
   const [error, setError] = useState("");
   const [saving, setSaving] = useState(false);
   const [amountTouched, setAmountTouched] = useState(false);
+  const [attachment, setAttachment] = useState<{ name: string; uri: string } | null>(() =>
+    initial?.attachmentName && initial?.attachmentUri
+      ? { name: String(initial.attachmentName), uri: String(initial.attachmentUri) }
+      : null,
+  );
   const bodyRef = useRef<React.ComponentRef<typeof ScrollView>>(null);
   const savingRef = useRef(false);
   const sessionRef = useRef(0);
@@ -778,6 +784,15 @@ function EstateFormModal({
           return;
         }
         record[field.key] = value;
+      }
+    }
+    if (kind === "insurance") {
+      if (attachment) {
+        record.attachmentName = attachment.name;
+        record.attachmentUri = attachment.uri;
+      } else {
+        delete record.attachmentName;
+        delete record.attachmentUri;
       }
     }
     savingRef.current = true;
@@ -941,6 +956,31 @@ function EstateFormModal({
                   )}
               </React.Fragment>
             ))}
+            {kind === "insurance" && (
+              <View style={styles.field}>
+                <FieldLabel label="مرفق الوثيقة" />
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel="اختيار مرفق وثيقة التأمين"
+                  disabled={saving || !ready}
+                  onPress={async () => {
+                    const result = await DocumentPicker.getDocumentAsync({
+                      type: ["application/pdf", "image/*"],
+                      copyToCacheDirectory: true,
+                      multiple: false,
+                    });
+                    if (!result.canceled && result.assets[0])
+                      setAttachment({ name: result.assets[0].name, uri: result.assets[0].uri });
+                  }}
+                  style={[styles.select, (saving || !ready) && styles.disabledInput]}
+                >
+                  <Ionicons name="attach-outline" size={20} color={COLORS.teal} />
+                  <Text style={styles.inputText}>{attachment?.name ?? "اختر PDF أو صورة"}</Text>
+                </Pressable>
+                {!!attachment && <Pressable onPress={() => setAttachment(null)}><Text style={styles.helper}>إزالة المرفق</Text></Pressable>}
+                <Text style={styles.helper}>يحفظ التطبيق اسم الملف ومرجعه المحلي فقط؛ لا يتم رفعه إلى خادم.</Text>
+              </View>
+            )}
             {!!error && (
               <View
                 style={styles.errorBox}

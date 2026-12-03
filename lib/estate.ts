@@ -60,6 +60,7 @@ export type Deposit = {
 export type InsuranceDocument = {
   id: string; propertyId: string; provider: string; policyNumber: string;
   issueDate: string; expiryDate: string; amount: number; notes: string;
+  attachmentName?: string; attachmentUri?: string;
 };
 export type Activity = {
   id: string;
@@ -839,6 +840,8 @@ export function saveRecord(
         expiryDate,
         amount: positiveAmount(record.amount, "قيمة الوثيقة"),
         notes: text(record.notes, "ملاحظات الوثيقة", 2000, true),
+        ...(record.attachmentName ? { attachmentName: text(record.attachmentName, "اسم مرفق الوثيقة", 255) } : {}),
+        ...(record.attachmentUri ? { attachmentUri: text(record.attachmentUri, "مرجع مرفق الوثيقة", 2048) } : {}),
       };
       break;
     }
