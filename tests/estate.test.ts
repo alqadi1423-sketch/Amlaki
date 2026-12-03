@@ -23,6 +23,7 @@ import {
   type LocalEstateStorage,
 } from "../lib/estate-context";
 import { buildJournal, createBackup, getTrialBalance, isBalanced, verifyBackup } from "../lib/accounting";
+import { getEstateAlerts } from "../lib/alerts";
 
 vi.mock("@react-native-async-storage/async-storage", () => ({
   default: { getItem: vi.fn(), setItem: vi.fn() },
@@ -62,6 +63,22 @@ describe("دفتر الحسابات والنسخ الاحتياطية", () => {
 });
 
 describe("مركز التشغيل", () => {
+  it("ينبه عن الصيانة المفتوحة والمتأخرة ولا ينبه عن الطلبات المنجزة", () => {
+    const state = {
+      ...emptyState(),
+      properties: [{ id: "p1", name: "النخيل", city: "الرياض", district: "النخيل", type: "residential" as const }],
+      maintenances: [
+        { id: "m1", propertyId: "p1", unitId: "", supplierId: "", invoiceId: "", title: "تسرب", description: "", date: "2026-12-01", amount: 0, priority: "high" as const, status: "open" as const },
+        { id: "m2", propertyId: "p1", unitId: "", supplierId: "", invoiceId: "", title: "دهان", description: "", date: "2026-12-03", amount: 0, priority: "low" as const, status: "in_progress" as const },
+        { id: "m3", propertyId: "p1", unitId: "", supplierId: "", invoiceId: "", title: "منجز", description: "", date: "2026-12-01", amount: 0, priority: "high" as const, status: "done" as const },
+      ],
+    };
+    const alerts = getEstateAlerts(state, "2026-12-03").filter((item) => item.icon === "construct-outline");
+    expect(alerts).toHaveLength(2);
+    expect(alerts[0].title).toContain("متأخرة");
+    expect(alerts.map((item) => item.id)).toEqual(["maintenance-m1", "maintenance-m2"]);
+  });
+
   it("يحفظ سجل اعتماد الفاتورة مع التاريخ والهوية ويقبل الفواتير القديمة", () => {
     const source = {
       ...emptyState(),
